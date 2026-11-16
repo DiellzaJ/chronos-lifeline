@@ -7,6 +7,8 @@ This roadmap covers the assignment end-to-end. Work sequentially. **Only Phase 1
 - One genuine bootstrap commit. **No runtime solution is implemented yet.**
 
 ## Phase 1 — Foundation & dynamic graph
+**Status:** complete. See [foundation report](phase-1-foundation.md) and README for implementation, validation and limitations. Phase 2 remains unauthorized until explicitly requested.
+
 **Goal:** compile a minimal .NET 10 multi-project solution with validated domain models and a directed graph.
 - Create solution/projects: `Chronos.Core`, `Chronos.Algorithms`, `Chronos.Pulse`, `Chronos.Cli`, `Chronos.Tests` (sane references; future modules can initially be empty).
 - Implement only required models/types/validation for locations, planets, resources, spacecraft, missions, infrastructure, routes and dynamic events.

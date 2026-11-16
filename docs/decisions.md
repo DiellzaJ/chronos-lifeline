@@ -15,10 +15,10 @@
 ## To define before using in scoring/optimization
 
 - Detailed scoring function, normalization, priority vs hard survival rules, and weighting rationale.
-- Semantics of mission deadline, arrival, failure and partial completion.
-- Whether route capacity is per journey or per simulation-time interval, and how congestion is modeled.
-- Refueling rules and operational costs; when refueling is permitted.
-- Resource units, storage accounting, inventory reservation and what happens to in-flight cargo.
+- Mission arrival/failure transitions and partial completion (latest-arrival deadline adopted below).
+- Aggregate congestion and reservation semantics (per-traversal route capacity adopted below).
+- Refueling rules, when refueling is permitted, and how operating costs are charged.
+- Inventory reservation and in-flight cargo accounting (resource units and dedicated storage adopted below).
 - Interpretation of risk vs reliability and assumed dependency/independence of route failures.
 - Assumed uncertainty distributions for delays and event generation (not specified by assignment).
 - Time budget and memory limit used in evaluation when professor's actual limits are unknown.

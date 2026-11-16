@@ -1,0 +1,97 @@
+# Chronos LIFELINE — development roadmap
+
+This roadmap covers the assignment end-to-end. Work sequentially. **Only Phase 1 is authorized by the initial Codex master prompt**. When a phase is completed, review the code/tests/commits and explicitly request the next phase.
+
+## Phase 0 — Repository bootstrap (complete)
+- Git repository, `.gitignore`, `.editorconfig`, README, instructions, assignment copy, roadmap and Codex master prompt.
+- One genuine bootstrap commit. **No runtime solution is implemented yet.**
+
+## Phase 1 — Foundation & dynamic graph
+**Goal:** compile a minimal .NET 10 multi-project solution with validated domain models and a directed graph.
+- Create solution/projects: `Chronos.Core`, `Chronos.Algorithms`, `Chronos.Pulse`, `Chronos.Cli`, `Chronos.Tests` (sane references; future modules can initially be empty).
+- Implement only required models/types/validation for locations, planets, resources, spacecraft, missions, infrastructure, routes and dynamic events.
+- Establish time, resource, probability and ID conventions.
+- Implement adjacency-list graph with integer IDs; support adding vertices/routes, looking up neighbors and enabling/disabling or editing route properties without losing ID identity.
+- Deterministic small fixture and a CLI entry point that prints summary information (no optimization yet).
+- Unit tests: directed edges, stable IDs, mutation and availability behavior, invalid values, disconnected graphs, empty graph and duplicate IDs.
+- Document invariants, data structure choices and their asymptotic costs.
+**Exit:** `dotnet build` and `dotnet test` pass where tooling is available; no route planning, forecasting or scheduling is implemented.
+**Example meaningful commits:**
+1. `chore: scaffold .NET solution and project references`
+2. `feat: add validated galaxy domain models`
+3. `feat: implement mutable adjacency-list galaxy graph`
+4. `test: cover graph invariants and model validation`
+
+## Phase 2 — Shortest-path baseline
+- Implement Dijkstra with a priority queue for nonnegative additive weights and reconstructable routes.
+- Handle inaccessible routes and unreachable destinations.
+- Use a weighted single-objective travel metric with explicit units.
+- Validate against manual tiny graphs and a small reference implementation.
+- Record nodes explored, relaxations, complexity and runtime.
+**Exit:** deterministic correct shortest paths for appropriate metrics.
+
+## Phase 3 — Constrained / multi-objective routing
+- Mission-sensitive distance/time/fuel/risk score with normalization or documented scaling.
+- Fuel and route-capacity feasibility; reliability composition with documented assumptions.
+- A* when admissible heuristic exists; fall back to zero heuristic when wormholes break distance lower bounds.
+- Implement a bounded Pareto-label or k-candidate search with dominance/pruning; explain lost optimality when labels are capped.
+- Compare feasibility, quality, explored states and memory against Phase 2 baseline.
+**Exit:** several feasible route choices and an explicit quality/computation tradeoff.
+
+## Phase 4 — Shortage prediction
+- Forecast stock using production/consumption and storage bounds, including zero/positive net change.
+- Trigger proactive supply alerts with deadlines and safety stock.
+- Handle time/quantity units and unexpected production or population changes.
+- Compare early-warning behavior with a no-forecast baseline.
+**Exit:** reproducible shortage alerts and edge-case tests.
+
+## Phase 5 — Resource allocation
+- Define supply/demand over candidate source-destination pairs; build a reduced transportation network.
+- Implement minimum-cost flow (e.g. successive shortest augmenting path with residual edges and potentials), not an external solver.
+- Include shortage penalties and quotas/capacities; return partial or infeasible allocations safely.
+- Document relaxation vs ship scheduling and validate conservation of stock.
+- Test against tiny exhaustive scenarios and an independent simple baseline.
+**Exit:** feasible resource allocation proposals with verified conservation.
+
+## Phase 6 — Fleet and mission scheduling
+- Deterministic priority/urgency heuristic using mission deadlines, ship position, capabilities and availability.
+- Enforce ship cargo/fuel/availability, route capacities and inventory reservation.
+- Add bounded local improvement (swap/move/reassign) and constraint repair; support unscheduled missions.
+- Compare with first-feasible greedy baseline and document computational budgets.
+**Exit:** feasible multi-ship schedules with measurable gains/losses.
+
+## Phase 7 — Infrastructure construction
+- Define construction choices, resource impact, budget and construction delay.
+- Implement budgeted knapsack-style dynamic programming on discretized budget and discuss precision/complexity.
+- Compare to greedy benefit/cost baseline; consider prerequisite constraints if modeled.
+- Test zero budget, unaffordable, equal benefit and large budget cases.
+**Exit:** auditable construction recommendations that never exceed budget.
+
+## Phase 8 — Event-driven simulator and evaluation
+- Implement discrete simulation steps/event queue: wormhole collapse, piracy, route change, ship loss, demand shock, new colony, emergency mission, etc.
+- Track mission lifecycle and in-flight cargo consistently; do not double-count resources.
+- Implement complete reoptimization baseline after each event.
+- Define and document a transparent civilization scoring function, penalties and normalization.
+- Collect metrics, deterministic scenarios, feasibility checks and reference reports.
+**Exit:** end-to-end CLI simulation and baseline event rerun.
+
+## Phase 9 — PULSE algorithm and localized repair
+- Define urgency and opportunity cost/regret from delaying a mission (units and baseline model must be explicit).
+- Maintain dependency indexes mapping changed routes/ships/planets/resources to affected assignments.
+- Compute invalidation closure where dependencies propagate, repair only the affected subproblem, revalidate impacted reservations and fallback to broad/full replanning when required.
+- Limit candidates and time/space budgets; prune infeasible states and use incremental state updates.
+- Compare versus full replanning and blind greedy: quality, runtime, memory, and failure cases.
+**Exit:** novel algorithm with pseudocode, correctness arguments for hard constraints, complexity bounds and honest limitations.
+
+## Phase 10 — Adaptive algorithm selection, scaling & final technical report
+- Optionally adapt strategy by graph size, urgency, uncertainty and compute budget, with deterministic fallback.
+- Deterministic generators for specified small/medium/large/extreme tiers; hidden-data-ready JSON input and machine-readable output.
+- Benchmark suite with repeated runs, profiling, worst-case tests and search-space-reduction ablations.
+- Optimize only measured bottlenecks; maintain correctness tests.
+- Complete README technical report: formal problem, model, algorithms, pseudocode, correctness, best/worst/average where meaningful, space, baselines, plots, tables, limitations, conclusions.
+**Exit:** reproducible package with executable tests, docs and observed results, no invented numbers.
+
+## Commit discipline
+- Commit changes as logically completed, tested increments; avoid a single giant commit.
+- Do not artificially backdate commits, invent implementation history, or commit failed/unverified claims.
+- No automatic `git push`. Review each phase before moving on.

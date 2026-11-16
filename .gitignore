@@ -1,0 +1,27 @@
+# .NET compilation
+**/bin/
+**/obj/
+**/TestResults/
+*.user
+*.suo
+*.cache
+
+# IDE/editor
+.vs/
+.idea/
+.vscode/*
+!.vscode/extensions.json
+.DS_Store
+
+# Generated evaluation outputs (keep scripts, sample fixtures, and published reports)
+benchmarks/output/
+experiments/raw/
+coverage/
+*.prof
+*.trace
+
+# Secrets / local configuration
+.env
+.env.*
+!.env.example
+appsettings.Development.json

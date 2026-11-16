@@ -2,6 +2,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Chronos.Core\Chronos.Core.csproj" />
+    <ProjectReference Include="..\Chronos.Algorithms\Chronos.Algorithms.csproj" />
   </ItemGroup>
 
   <PropertyGroup>

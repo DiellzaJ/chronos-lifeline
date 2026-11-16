@@ -1,10 +1,12 @@
+using System.Globalization;
+using Chronos.Algorithms.Routing;
 using Chronos.Core.Examples;
 
+if (args.Length > 0 && args[0] == "route")
+    return RunRoute(args);
+
 if (args.Length > 1 || (args.Length == 1 && args[0] != "example"))
-{
-    Console.Error.WriteLine("Usage: Chronos.Cli [example]");
-    return 1;
-}
+    return Usage();
 
 var example = ExampleGalaxy.Create();
 Console.WriteLine("Chronos LIFELINE — Phase 1 example (simulation time: 0 hours)");
@@ -17,3 +19,71 @@ Console.WriteLine($"Spacecraft: {example.Spacecraft.Count}; missions: {example.M
     $"infrastructure options: {example.Infrastructure.Count}; unapplied events: {example.Events.Count}");
 Console.WriteLine("Foundation only: no routing, prediction, scheduling or optimization is performed.");
 return 0;
+
+static int RunRoute(string[] arguments)
+{
+    if (arguments.Length != 4 ||
+        !int.TryParse(arguments[1], NumberStyles.None, CultureInfo.InvariantCulture, out var origin) ||
+        !int.TryParse(arguments[2], NumberStyles.None, CultureInfo.InvariantCulture, out var destination))
+        return Usage();
+
+    RouteMetric? metric = arguments[3] switch
+    {
+        "distance" => RouteMetric.Distance,
+        "time" => RouteMetric.TravelTime,
+        "fuel" => RouteMetric.FuelConsumption,
+        _ => null
+    };
+    if (!metric.HasValue) return Usage();
+
+    var galaxy = ExampleGalaxy.Create();
+    RouteSearchResult result;
+    try
+    {
+        result = DijkstraRouter.FindShortestPath(galaxy.Graph, origin, destination, metric.Value);
+    }
+    catch (KeyNotFoundException exception)
+    {
+        Console.Error.WriteLine(exception.Message);
+        return 1;
+    }
+    catch (OverflowException exception)
+    {
+        Console.Error.WriteLine(exception.Message);
+        return 3;
+    }
+
+    Console.WriteLine($"Chronos LIFELINE — Dijkstra example, graph revision {result.GraphRevision}");
+    Console.WriteLine("Single-objective baseline. Mission feasibility is evaluated in later phases.");
+    if (result.IsReachable)
+    {
+        var unit = metric.Value switch
+        {
+            RouteMetric.Distance => "distance units",
+            RouteMetric.TravelTime => "hours",
+            _ => "fuel units"
+        };
+        Console.WriteLine(FormattableString.Invariant($"Cost: {result.TotalCost:G17} {unit}"));
+        Console.WriteLine($"Locations: {string.Join(" -> ", result.LocationIds)}");
+        Console.WriteLine($"Route IDs: {(result.RouteIds.Count == 0 ? "(empty)" : string.Join(", ", result.RouteIds))}");
+    }
+    else
+    {
+        Console.WriteLine($"No available directed path from {origin} to {destination}.");
+    }
+
+    var stats = result.Statistics;
+    Console.WriteLine($"Nodes settled: {stats.NodesSettled}; edges examined: {stats.EdgesExamined}; " +
+        $"relaxation attempts: {stats.RelaxationAttempts}; improvements: {stats.SuccessfulRelaxations}; " +
+        $"stale entries: {stats.StaleQueueEntries}");
+    Console.WriteLine(FormattableString.Invariant($"Search elapsed: {stats.Elapsed.TotalMilliseconds:F3} ms"));
+    return result.IsReachable ? 0 : 2;
+}
+
+static int Usage()
+{
+    Console.Error.WriteLine("Usage: Chronos.Cli [example]");
+    Console.Error.WriteLine("       Chronos.Cli route <origin-id> <destination-id> <distance|time|fuel>");
+    Console.Error.WriteLine("Commands use the built-in example galaxy.");
+    return 1;
+}

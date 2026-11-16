@@ -1,13 +1,13 @@
 # Chronos LIFELINE — development roadmap
 
-This roadmap covers the assignment end-to-end. Work sequentially. **Only Phase 1 is authorized by the initial Codex master prompt**. When a phase is completed, review the code/tests/commits and explicitly request the next phase.
+This roadmap covers the assignment end-to-end. Work sequentially. **Only Phase 1 is authorized by the initial Codex master prompt**. The user subsequently authorized Phase 2, which is now complete. No phase beyond Phase 2 is authorized. When a phase is completed, review the code/tests/commits and explicitly request the next phase.
 
 ## Phase 0 — Repository bootstrap (complete)
 - Git repository, `.gitignore`, `.editorconfig`, README, instructions, assignment copy, roadmap and Codex master prompt.
 - One genuine bootstrap commit. **No runtime solution is implemented yet.**
 
 ## Phase 1 — Foundation & dynamic graph
-**Status:** complete. See [foundation report](phase-1-foundation.md) and README for implementation, validation and limitations. Phase 2 remains unauthorized until explicitly requested.
+**Status:** complete. See [foundation report](phase-1-foundation.md) and README for implementation, validation and limitations.
 
 **Goal:** compile a minimal .NET 10 multi-project solution with validated domain models and a directed graph.
 - Create solution/projects: `Chronos.Core`, `Chronos.Algorithms`, `Chronos.Pulse`, `Chronos.Cli`, `Chronos.Tests` (sane references; future modules can initially be empty).
@@ -25,6 +25,8 @@ This roadmap covers the assignment end-to-end. Work sequentially. **Only Phase 1
 4. `test: cover graph invariants and model validation`
 
 ## Phase 2 — Shortest-path baseline
+**Status:** complete. See [routing report](phase-2-routing.md) and README for implementation, correctness, costs and observed validation. Phase 3 requires a new explicit request.
+
 - Implement Dijkstra with a priority queue for nonnegative additive weights and reconstructable routes.
 - Handle inaccessible routes and unreachable destinations.
 - Use a weighted single-objective travel metric with explicit units.

@@ -34,4 +34,4 @@ Input structure, density, hazard profile and number of resource types must be re
 
 Civilization score (after its formula is documented), survival %, shortage amount, waste, successful and failed missions, distance, fuel, operational cost, accumulated risk, explored nodes/states, candidate count, estimated pruning reduction, number of events, repair time, full optimization time, execution time, peak memory, and feasibility violations (expected to be zero in accepted plans).
 
-**No performance data or conclusions exist yet.** Populate results only after running experiments.
+**No controlled performance experiments or comparative conclusions exist yet.** Phase 2 exposes per-query counters and runtime diagnostics; its single CLI timing observation is documented in `phase-2-routing.md` and is not a benchmark. Populate experimental results only after running this protocol.

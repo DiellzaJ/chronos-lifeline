@@ -285,5 +285,6 @@ CLI smoke checks passed old commands, all A* metrics, wormhole fallback,
 blocked/disconnected targets, invalid requests and both profile rankings. An early
 CLI build found formatting errors; they were corrected before successful final
 verification. Graph/algorithm code uses no new external dependencies. Phase 3 is
-complete; **Phase 4 shortage forecasting remains unimplemented and requires a new
-explicit request**.
+complete. At its completion Phase 4 was unimplemented and required a new explicit
+request. The subsequent request authorized it; see `phase-4-shortage-forecasting.md`
+for the separate implementation and validation.

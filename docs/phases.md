@@ -1,6 +1,6 @@
 # Chronos LIFELINE — development roadmap
 
-This roadmap covers the assignment end-to-end. Work sequentially. **Only Phase 1 is authorized by the initial Codex master prompt**. The user subsequently authorized Phases 2 and 3, which are now complete. No phase beyond Phase 3 is authorized. When a phase is completed, review the code/tests/commits and explicitly request the next phase.
+This roadmap covers the assignment end-to-end. Work sequentially. **Only Phase 1 is authorized by the initial Codex master prompt**. The user subsequently authorized Phases 2, 3 and 4, which are now complete. No phase beyond Phase 4 is authorized. When a phase is completed, review the code/tests/commits and explicitly request the next phase.
 
 ## Phase 0 — Repository bootstrap (complete)
 - Git repository, `.gitignore`, `.editorconfig`, README, instructions, assignment copy, roadmap and Codex master prompt.
@@ -35,7 +35,7 @@ This roadmap covers the assignment end-to-end. Work sequentially. **Only Phase 1
 **Exit:** deterministic correct shortest paths for appropriate metrics.
 
 ## Phase 3 — Constrained / multi-objective routing
-**Status:** complete. See [constrained routing report](phase-3-constrained-routing.md) for constraints, scoring, A* safety, pruning, cap-loss examples, costs and observed comparisons. Phase 4 requires a new explicit request.
+**Status:** complete. See [constrained routing report](phase-3-constrained-routing.md) for constraints, scoring, A* safety, pruning, cap-loss examples, costs and observed comparisons.
 
 - Mission-sensitive distance/time/fuel/risk score with normalization or documented scaling.
 - Fuel and route-capacity feasibility; reliability composition with documented assumptions.
@@ -45,6 +45,8 @@ This roadmap covers the assignment end-to-end. Work sequentially. **Only Phase 1
 **Exit:** several feasible route choices and an explicit quality/computation tradeoff.
 
 ## Phase 4 — Shortage prediction
+**Status:** complete. See [forecasting report](phase-4-shortage-forecasting.md) for units, safety/deadline conventions, snapshot changes, correctness, costs, tests and the reactive-baseline comparison. Phase 5 requires a new explicit request.
+
 - Forecast stock using production/consumption and storage bounds, including zero/positive net change.
 - Trigger proactive supply alerts with deadlines and safety stock.
 - Handle time/quantity units and unexpected production or population changes.

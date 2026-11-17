@@ -27,7 +27,8 @@ C# with **.NET 10 LTS**, console-first solution and separated core/algorithm/PUL
 - **Phase 1:** implemented — validated models, directed dynamic graph, deterministic example, CLI summary and automated tests.
 - **Phase 2:** implemented — Dijkstra single-objective routing, route reconstruction, search telemetry, CLI queries and oracle-based tests.
 - **Phase 3:** implemented — normalized objectives, bounded Pareto route alternatives, hard routing constraints and A* with validated bounds/fallback.
-- PULSE remains an empty scaffold. Forecasting, allocation, scheduling and simulation are not implemented.
+- **Phase 4:** implemented — constant-rate resource forecasts, safety/lead-time alerts, explicit rate/population snapshot changes and a reactive-baseline comparison.
+- PULSE remains an empty scaffold. Allocation, scheduling and simulation are not implemented.
 - Only small-fixture routing measurements exist; no extreme-scale results are claimed.
 
 ## Build, test and run
@@ -82,7 +83,25 @@ Final Release build: **0 warnings/errors**; **116 tests passed**, **0 failed/ski
 
 On the recorded fuel fixture, the Phase 2 distance path uses 11 fuel against a budget of 10. Constrained search returns two feasible choices; a one-label cap loses the better option. Dominance pruning generated 5 labels versus 21 without pruning, with 3,856 versus 8,224 managed bytes allocated per query. On the geometry fixture A* settled fewer nodes but took more total time after validation. These observations are specific to the documented tiny fixtures, not general performance or peak-memory claims.
 
-Phase 3 is complete. Phase 4 (shortage forecasting) requires a new explicit request. No later phase starts automatically.
+## Phase 4 technical report
+
+`ResourceForecaster` analytically projects usable stock under constant hourly production and consumption, bounded by storage. It reports unmet demand and waste, estimates depletion/safety times, and subtracts a supplied lead time plus delay buffer to determine latest dispatch. Availability is honored; optional rate margins are explicit stress assumptions. Production and opt-in population-demand changes create new snapshots without mutating graph or simulation state.
+
+Each forecast takes **O(1) time and space**. The [Phase 4 report](docs/phase-4-shortage-forecasting.md) gives equations, correctness reasoning, units, alert boundaries, numerical limits and assumptions. Alerts are advisory; they do not allocate resources, create missions or guarantee feasible delivery.
+
+```sh
+dotnet build -c Release --disable-build-servers
+dotnet test -c Release --disable-build-servers
+dotnet run -c Release --no-build --project src/Chronos.Cli -- forecast
+dotnet run -c Release --no-build --project src/Chronos.Cli -- forecast 24
+dotnet run -c Release --no-build --project src/Chronos.Cli -- forecast-compare
+```
+
+Final Release build: **0 warnings/errors**; **142 tests passed**, **0 failed/skipped**, including all 116 previous cases. Forecast tests compare 300 seeded cases against independent hourly stock accounting and reproduce the assignment's 25-day depletion example as 600 hours. CLI checks passed forecasting, invalid input/overflow, repeatability and prior commands.
+
+The Silent Famine fixture warns at hour 0, identifies dispatch due at hour 5 while stock is still 20, and predicts depletion at hour 15. Reactive detection begins at hour 15. This demonstrates warning lead time; no deliveries or survival improvements have been executed.
+
+Phase 4 is complete. Phase 5 (resource allocation) requires a new explicit request. No later phase starts automatically.
 
 ## Ethical and reproducibility notes
 

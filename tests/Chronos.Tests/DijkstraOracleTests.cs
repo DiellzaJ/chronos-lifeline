@@ -43,6 +43,9 @@ public sealed class DijkstraOracleTests
                     for (var target = 0; target < nodeCount; target++)
                     {
                         var result = DijkstraRouter.FindShortestPath(graph, nodeIds[source], nodeIds[target], metric);
+                        var astar = AStarRouter.FindShortestPath(graph, nodeIds[source], nodeIds[target], metric);
+                        Assert.Equal(result.TotalCost, astar.TotalCost);
+                        if (astar.IsReachable) CheckReconstruction(graph, astar);
                         if (double.IsPositiveInfinity(expected[target]))
                         {
                             Assert.False(result.IsReachable);

@@ -20,9 +20,13 @@ public sealed class RouteSearchResult
     public IReadOnlyList<int> LocationIds { get; }
     public IReadOnlyList<int> RouteIds { get; }
     public RouteSearchStatistics Statistics { get; }
+    public RouteHeuristic Heuristic { get; }
+    public long HeuristicVerticesChecked { get; }
+    public long HeuristicEdgesChecked { get; }
 
     internal RouteSearchResult(int originId, int destinationId, RouteMetric metric, long graphRevision,
-        double? totalCost, List<int> locationIds, List<int> routeIds, RouteSearchStatistics statistics)
+        double? totalCost, List<int> locationIds, List<int> routeIds, RouteSearchStatistics statistics,
+        RouteHeuristic heuristic = RouteHeuristic.ZeroDisabled, long heuristicVerticesChecked = 0, long heuristicEdgesChecked = 0)
     {
         OriginId = originId;
         DestinationId = destinationId;
@@ -32,5 +36,8 @@ public sealed class RouteSearchResult
         LocationIds = locationIds.AsReadOnly();
         RouteIds = routeIds.AsReadOnly();
         Statistics = statistics;
+        Heuristic = heuristic;
+        HeuristicVerticesChecked = heuristicVerticesChecked;
+        HeuristicEdgesChecked = heuristicEdgesChecked;
     }
 }

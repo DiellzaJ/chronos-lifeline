@@ -9,6 +9,10 @@ if (args.Length > 0 && args[0] == "route-options")
         : args.Length == 2 && args[1] is "cargo" or "emergency" ? RoutingDemonstration.ShowOptions(args[1]) : Usage();
 if (args.Length > 0 && args[0] == "routing-compare")
     return args.Length == 1 ? RoutingDemonstration.Compare() : Usage();
+if (args.Length > 0 && args[0] == "forecast")
+    return RunForecast(args);
+if (args.Length > 0 && args[0] == "forecast-compare")
+    return args.Length == 1 ? ForecastDemonstration.Compare() : Usage();
 
 if (args.Length > 1 || (args.Length == 1 && args[0] != "example"))
     return Usage();
@@ -89,6 +93,16 @@ static int RunRoute(string[] arguments)
     return result.IsReachable ? 0 : 2;
 }
 
+static int RunForecast(string[] arguments)
+{
+    var horizon = 48.0;
+    if (arguments.Length > 2 || (arguments.Length == 2 &&
+        (!double.TryParse(arguments[1], NumberStyles.Float, CultureInfo.InvariantCulture, out horizon) ||
+            !double.IsFinite(horizon) || horizon < 0)))
+        return Usage();
+    return ForecastDemonstration.Show(horizon);
+}
+
 static int Usage()
 {
     Console.Error.WriteLine("Usage: Chronos.Cli [example]");
@@ -96,6 +110,8 @@ static int Usage()
     Console.Error.WriteLine("       Chronos.Cli route-astar <origin-id> <destination-id> <distance|time|fuel>");
     Console.Error.WriteLine("       Chronos.Cli route-options [cargo|emergency]");
     Console.Error.WriteLine("       Chronos.Cli routing-compare");
+    Console.Error.WriteLine("       Chronos.Cli forecast [horizon-hours]");
+    Console.Error.WriteLine("       Chronos.Cli forecast-compare");
     Console.Error.WriteLine("Commands use built-in example galaxies.");
     return 1;
 }

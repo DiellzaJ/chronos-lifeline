@@ -1,6 +1,6 @@
 # Chronos LIFELINE — development roadmap
 
-This roadmap covers the assignment end-to-end. Work sequentially. **Only Phase 1 is authorized by the initial Codex master prompt**. The user subsequently authorized Phase 2, which is now complete. No phase beyond Phase 2 is authorized. When a phase is completed, review the code/tests/commits and explicitly request the next phase.
+This roadmap covers the assignment end-to-end. Work sequentially. **Only Phase 1 is authorized by the initial Codex master prompt**. The user subsequently authorized Phases 2 and 3, which are now complete. No phase beyond Phase 3 is authorized. When a phase is completed, review the code/tests/commits and explicitly request the next phase.
 
 ## Phase 0 — Repository bootstrap (complete)
 - Git repository, `.gitignore`, `.editorconfig`, README, instructions, assignment copy, roadmap and Codex master prompt.
@@ -25,7 +25,7 @@ This roadmap covers the assignment end-to-end. Work sequentially. **Only Phase 1
 4. `test: cover graph invariants and model validation`
 
 ## Phase 2 — Shortest-path baseline
-**Status:** complete. See [routing report](phase-2-routing.md) and README for implementation, correctness, costs and observed validation. Phase 3 requires a new explicit request.
+**Status:** complete. See [routing report](phase-2-routing.md) and README for implementation, correctness, costs and observed validation.
 
 - Implement Dijkstra with a priority queue for nonnegative additive weights and reconstructable routes.
 - Handle inaccessible routes and unreachable destinations.
@@ -35,6 +35,8 @@ This roadmap covers the assignment end-to-end. Work sequentially. **Only Phase 1
 **Exit:** deterministic correct shortest paths for appropriate metrics.
 
 ## Phase 3 — Constrained / multi-objective routing
+**Status:** complete. See [constrained routing report](phase-3-constrained-routing.md) for constraints, scoring, A* safety, pruning, cap-loss examples, costs and observed comparisons. Phase 4 requires a new explicit request.
+
 - Mission-sensitive distance/time/fuel/risk score with normalization or documented scaling.
 - Fuel and route-capacity feasibility; reliability composition with documented assumptions.
 - A* when admissible heuristic exists; fall back to zero heuristic when wormholes break distance lower bounds.

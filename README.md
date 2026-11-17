@@ -26,8 +26,9 @@ C# with **.NET 10 LTS**, console-first solution and separated core/algorithm/PUL
 - **Phase 0:** documentation and local Git bootstrap complete.
 - **Phase 1:** implemented — validated models, directed dynamic graph, deterministic example, CLI summary and automated tests.
 - **Phase 2:** implemented — Dijkstra single-objective routing, route reconstruction, search telemetry, CLI queries and oracle-based tests.
-- PULSE remains an empty scaffold. Constrained/multi-objective routing, forecasting, allocation, scheduling and simulation are not implemented.
-- No benchmark comparisons or extreme-scale results are claimed.
+- **Phase 3:** implemented — normalized objectives, bounded Pareto route alternatives, hard routing constraints and A* with validated bounds/fallback.
+- PULSE remains an empty scaffold. Forecasting, allocation, scheduling and simulation are not implemented.
+- Only small-fixture routing measurements exist; no extreme-scale results are claimed.
 
 ## Build, test and run
 
@@ -62,7 +63,26 @@ The lazy queue may hold O(E) entries in a multigraph: time is O(V + E log(E+1)) 
 
 Phase 2 verification on SDK **10.0.401**, macOS ARM64: `dotnet build --disable-build-servers` passed with **0 warnings/errors**; `dotnet test --disable-build-servers` passed **85 tests**, with **0 failures/skipped**. This includes 18 routing test cases and all 67 Phase 1 cases. Independent Bellman–Ford oracle checks cover all pairs and all three metrics across 36 seeded tiny graphs. CLI smoke checks passed for each metric, blocked/disconnected targets, self-routes, deterministic paths/counters and invalid requests.
 
-Phase 2 is complete. Phase 3 (constrained/multi-objective routing) requires a new explicit request. No later phase starts automatically.
+## Phase 3 technical report
+
+Constrained routing binds one ship to one mission and returns nondominated route tradeoffs, ranked by an explicit dimensionless distance/time/fuel/risk objective. It checks capabilities, availability, ship/route cargo capacity, cumulative fuel, arrival deadline and modeled reliability. Reliability composes one ship factor and independent traversal probabilities; risk remains a separate exposure score. These routes do not reserve stock, storage or fleet capacity.
+
+The label search keeps multiple resource tradeoffs at each vertex. Finite label/generation/expansion limits bound work and allocations; hitting them explicitly marks incompleteness, and an empty capped result is **inconclusive**. Single-objective A* and the label search use a geometric bound only after consistency validation. Available wormholes or unsafe geometry force a zero heuristic. See the [Phase 3 report](docs/phase-3-constrained-routing.md) for assumptions, pseudocode, correctness, complexity, numerical limits and full observed tables.
+
+```sh
+dotnet build -c Release --disable-build-servers
+dotnet test -c Release --disable-build-servers
+dotnet run -c Release --no-build --project src/Chronos.Cli -- route-astar 10 20 distance
+dotnet run -c Release --no-build --project src/Chronos.Cli -- route-options cargo
+dotnet run -c Release --no-build --project src/Chronos.Cli -- route-options emergency
+dotnet run -c Release --no-build --project src/Chronos.Cli -- routing-compare
+```
+
+Final Release build: **0 warnings/errors**; **116 tests passed**, **0 failed/skipped**, retaining all 85 previous cases. Exhaustive oracles check 24 small DAGs with pruning/A* on and off; A* also matches scalar reference cases. CLI checks passed old commands, fallback behavior, errors and both profile rankings.
+
+On the recorded fuel fixture, the Phase 2 distance path uses 11 fuel against a budget of 10. Constrained search returns two feasible choices; a one-label cap loses the better option. Dominance pruning generated 5 labels versus 21 without pruning, with 3,856 versus 8,224 managed bytes allocated per query. On the geometry fixture A* settled fewer nodes but took more total time after validation. These observations are specific to the documented tiny fixtures, not general performance or peak-memory claims.
+
+Phase 3 is complete. Phase 4 (shortage forecasting) requires a new explicit request. No later phase starts automatically.
 
 ## Ethical and reproducibility notes
 

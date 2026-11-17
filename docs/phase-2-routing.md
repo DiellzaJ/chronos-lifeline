@@ -209,4 +209,6 @@ not a benchmark estimate. No timing comparison or scalability conclusion follows
 The initial sandboxed test attempt failed with MSBuild named-pipe socket permission
 errors. Build/test verification then succeeded with approved sandbox escalation;
 the failed attempt is not counted as a passing run. All Phase 1 tests remain green.
-Phase 2 is complete; Phase 3 is not implemented or authorized.
+At Phase 2 completion, Phase 3 was not implemented or authorized. The subsequent
+explicit request authorized it; its implementation and validation are documented
+separately in `phase-3-constrained-routing.md`.

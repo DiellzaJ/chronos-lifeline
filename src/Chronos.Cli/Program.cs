@@ -2,8 +2,13 @@ using System.Globalization;
 using Chronos.Algorithms.Routing;
 using Chronos.Core.Examples;
 
-if (args.Length > 0 && args[0] == "route")
+if (args.Length > 0 && args[0] is "route" or "route-astar")
     return RunRoute(args);
+if (args.Length > 0 && args[0] == "route-options")
+    return args.Length == 1 ? RoutingDemonstration.ShowOptions("cargo")
+        : args.Length == 2 && args[1] is "cargo" or "emergency" ? RoutingDemonstration.ShowOptions(args[1]) : Usage();
+if (args.Length > 0 && args[0] == "routing-compare")
+    return args.Length == 1 ? RoutingDemonstration.Compare() : Usage();
 
 if (args.Length > 1 || (args.Length == 1 && args[0] != "example"))
     return Usage();
@@ -40,7 +45,9 @@ static int RunRoute(string[] arguments)
     RouteSearchResult result;
     try
     {
-        result = DijkstraRouter.FindShortestPath(galaxy.Graph, origin, destination, metric.Value);
+        result = arguments[0] == "route-astar"
+            ? AStarRouter.FindShortestPath(galaxy.Graph, origin, destination, metric.Value)
+            : DijkstraRouter.FindShortestPath(galaxy.Graph, origin, destination, metric.Value);
     }
     catch (KeyNotFoundException exception)
     {
@@ -53,7 +60,9 @@ static int RunRoute(string[] arguments)
         return 3;
     }
 
-    Console.WriteLine($"Chronos LIFELINE — Dijkstra example, graph revision {result.GraphRevision}");
+    Console.WriteLine($"Chronos LIFELINE — {(arguments[0] == "route-astar" ? "A*" : "Dijkstra")} example, graph revision {result.GraphRevision}");
+    if (arguments[0] == "route-astar")
+        Console.WriteLine($"Heuristic: {result.Heuristic}; validation checks V/E: {result.HeuristicVerticesChecked}/{result.HeuristicEdgesChecked}");
     Console.WriteLine("Single-objective baseline. Mission feasibility is evaluated in later phases.");
     if (result.IsReachable)
     {
@@ -84,6 +93,9 @@ static int Usage()
 {
     Console.Error.WriteLine("Usage: Chronos.Cli [example]");
     Console.Error.WriteLine("       Chronos.Cli route <origin-id> <destination-id> <distance|time|fuel>");
-    Console.Error.WriteLine("Commands use the built-in example galaxy.");
+    Console.Error.WriteLine("       Chronos.Cli route-astar <origin-id> <destination-id> <distance|time|fuel>");
+    Console.Error.WriteLine("       Chronos.Cli route-options [cargo|emergency]");
+    Console.Error.WriteLine("       Chronos.Cli routing-compare");
+    Console.Error.WriteLine("Commands use built-in example galaxies.");
     return 1;
 }

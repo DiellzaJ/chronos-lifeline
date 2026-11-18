@@ -62,7 +62,7 @@ public static class ConstrainedRouter
             {
                 examined++;
                 var edge = route.Metrics;
-                if (!edge.IsAvailable || edge.MaximumCapacity < mission.CargoAmount || edge.Reliability == 0)
+                if (!edge.IsAvailable || edge.MaximumCapacity < request.CargoAmount || edge.Reliability == 0)
                 { infeasible++; continue; }
 
                 var previous = current.Totals;
@@ -169,7 +169,7 @@ public static class ConstrainedRouter
         if (ship.LocationId != mission.OriginId) return "Ship must already be at the mission origin.";
         if (mission.State is not (MissionState.Pending or MissionState.Assigned)) return "Mission is not awaiting a route.";
         if ((ship.Capabilities & mission.RequiredCapabilities) != mission.RequiredCapabilities) return "Ship lacks required capabilities.";
-        if (mission.CargoAmount > ship.CargoCapacity) return "Cargo exceeds ship capacity.";
+        if (request.CargoAmount > ship.CargoCapacity) return "Cargo exceeds ship capacity.";
         if (request.DepartureHours < ship.AvailableAtHours) return "Departure precedes ship availability.";
         if (request.DepartureHours > mission.DeadlineHours) return "Departure exceeds the deadline.";
         if (ship.Reliability == 0 || ship.Reliability < request.MinimumReliability) return "Ship reliability cannot meet the requirement.";

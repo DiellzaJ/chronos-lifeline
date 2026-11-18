@@ -6,16 +6,19 @@ public sealed class ConstrainedRouteRequest
 {
     public Spacecraft Ship { get; }
     public Mission Mission { get; }
+    /// <summary>Cargo units checked against ship and per-route capacity. Defaults to the mission cargo; zero models empty repositioning.</summary>
+    public double CargoAmount { get; }
     public double DepartureHours { get; }
     public double MinimumReliability { get; }
 
     public ConstrainedRouteRequest(Spacecraft ship, Mission mission, double departureHours,
-        double minimumReliability = 0)
+        double minimumReliability = 0, double? cargoAmount = null)
     {
         ArgumentNullException.ThrowIfNull(ship);
         ArgumentNullException.ThrowIfNull(mission);
         Ship = ship;
         Mission = mission;
+        CargoAmount = RoutingValidation.Nonnegative(cargoAmount ?? mission.CargoAmount, nameof(cargoAmount));
         DepartureHours = RoutingValidation.Nonnegative(departureHours, nameof(departureHours));
         MinimumReliability = RoutingValidation.Probability(minimumReliability, nameof(minimumReliability));
     }

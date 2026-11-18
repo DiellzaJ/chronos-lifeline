@@ -268,5 +268,6 @@ are capped at 70 units and 1,900 required units remain unmet. Horizon zero makes
 no future demand and performs no allocation. Exit 0 means optimization completed
 (shortage can remain); 1 invalid input, 3 numeric range failure, 4 limited search.
 
-Phase 5 is complete. **Phase 6 fleet/mission scheduling requires a new explicit
-request and has not been implemented.**
+At Phase 5 completion, Phase 6 fleet/mission scheduling remained unimplemented and
+required a new explicit request. The subsequent request authorized Phase 6; see
+`phase-6-mission-scheduling.md` for its separate implementation and validation.

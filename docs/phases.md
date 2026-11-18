@@ -1,6 +1,6 @@
 # Chronos LIFELINE — development roadmap
 
-This roadmap covers the assignment end-to-end. Work sequentially. **Only Phase 1 is authorized by the initial Codex master prompt**. The user subsequently authorized Phases 2–5, which are now complete. No phase beyond Phase 5 is authorized. When a phase is completed, review the code/tests/commits and explicitly request the next phase.
+This roadmap covers the assignment end-to-end. Work sequentially. **Only Phase 1 is authorized by the initial Codex master prompt**. The user subsequently authorized Phases 2–6, which are now complete. No phase beyond Phase 6 is authorized. When a phase is completed, review the code/tests/commits and explicitly request the next phase.
 
 ## Phase 0 — Repository bootstrap (complete)
 - Git repository, `.gitignore`, `.editorconfig`, README, instructions, assignment copy, roadmap and Codex master prompt.
@@ -54,7 +54,7 @@ This roadmap covers the assignment end-to-end. Work sequentially. **Only Phase 1
 **Exit:** reproducible shortage alerts and edge-case tests.
 
 ## Phase 5 — Resource allocation
-**Status:** complete. See [allocation report](phase-5-resource-allocation.md) for the integer flow model, source/demand construction, reduction, conservation, shortage semantics, proofs, costs, tests and limitations. Phase 6 requires a new explicit request.
+**Status:** complete. See [allocation report](phase-5-resource-allocation.md) for the integer flow model, source/demand construction, reduction, conservation, shortage semantics, proofs, costs, tests and limitations.
 
 - Define supply/demand over candidate source-destination pairs; build a reduced transportation network.
 - Implement minimum-cost flow (e.g. successive shortest augmenting path with residual edges and potentials), not an external solver.
@@ -64,6 +64,8 @@ This roadmap covers the assignment end-to-end. Work sequentially. **Only Phase 1
 **Exit:** feasible resource allocation proposals with verified conservation.
 
 ## Phase 6 — Fleet and mission scheduling
+**Status:** complete. See [mission scheduling report](phase-6-mission-scheduling.md) for the deterministic greedy baseline, route/ship constraints, reservations, bounded improvement, correctness, costs, tests and limitations. Phase 7 requires a new explicit request.
+
 - Deterministic priority/urgency heuristic using mission deadlines, ship position, capabilities and availability.
 - Enforce ship cargo/fuel/availability, route capacities and inventory reservation.
 - Add bounded local improvement (swap/move/reassign) and constraint repair; support unscheduled missions.

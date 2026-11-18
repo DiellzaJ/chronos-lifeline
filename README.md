@@ -29,7 +29,8 @@ C# with **.NET 10 LTS**, console-first solution and separated core/algorithm/PUL
 - **Phase 3:** implemented — normalized objectives, bounded Pareto route alternatives, hard routing constraints and A* with validated bounds/fallback.
 - **Phase 4:** implemented — constant-rate resource forecasts, safety/lead-time alerts, explicit rate/population snapshot changes and a reactive-baseline comparison.
 - **Phase 5:** implemented — from-scratch minimum-cost flow, reduced single-resource networks, conserved proposals and explicit shortages/quantization.
-- PULSE remains an empty scaffold. Scheduling and simulation are not implemented.
+- **Phase 6:** implemented — deterministic greedy mission scheduling, ship repositioning, hard route/fuel/deadline/capability checks, conservative inventory reservations and bounded order repair.
+- PULSE remains an empty scaffold. Infrastructure optimization and event-driven simulation are not implemented.
 - Only small-fixture routing measurements exist; no extreme-scale results are claimed.
 
 ## Build, test and run
@@ -41,6 +42,7 @@ dotnet build --disable-build-servers
 dotnet test --disable-build-servers
 dotnet run --no-build --project src/Chronos.Cli -- example
 dotnet run --no-build --project src/Chronos.Cli -- route 10 20 distance
+dotnet run --no-build --project src/Chronos.Cli -- schedule
 ```
 
 The example prints four locations, four routes (three available), one spacecraft, one mission, one infrastructure option and one unapplied event. No arguments also select the example; invalid commands return exit code 1. Initial test-package restore requires NuGet access. Build servers are disabled in these commands because sandboxed build-server startup stalled during development.
@@ -120,7 +122,27 @@ Final Release build: **0 warnings/errors**; **173 tests passed**, **0 failed/ski
 
 The default example proposes 18 food units on route 100: donor remaining stock 482, recipient resulting stock 48, transport/risk cost 288 ticks and no modeled shortage. No stock or spacecraft state is changed. These are quantized current-stock proposals requiring fleet scheduling, timing and fresh-state reservations; independent resource calls do not reserve shared budgets. Dynamic source-waste costs remain later integration work.
 
-Phase 5 is complete. Phase 6 (fleet and mission scheduling) requires a new explicit request. No later phase starts automatically.
+At Phase 5 completion, Phase 6 required a new explicit request. That request has
+since authorized the separately documented Phase 6 implementation below.
+
+## Phase 6 technical report
+
+`MissionScheduler` returns a first-feasible baseline and an improved schedule proposal. Missions are ordered deterministically by priority, deadline, importance and ID. The baseline takes the first ship by stable ID that can serve a mission; the main pass compares feasible ship/route scores. A bounded single-mission order-relocation search rebuilds and validates schedules, using total mission utility, scheduled count and total route score as its objective. This is a heuristic and has no global optimality guarantee.
+
+Each spacecraft is advanced sequentially through empty repositioning and cargo legs, carrying its remaining fuel and availability time forward. Cargo is checked against every route and ship capacity. Modeled source stock and destination storage are reserved across the schedule. Repositioning uses zero cargo; combined reliability counts ship reliability once. Inputs are snapshots and remain unchanged.
+
+```sh
+dotnet build -c Release --disable-build-servers
+dotnet test -c Release --disable-build-servers
+dotnet run -c Release --no-build --project src/Chronos.Cli -- schedule
+dotnet run -c Release --no-build --project src/Chronos.Cli -- schedule 0
+```
+
+For M candidate missions, S ships, A bounded order-repair reconstructions, R route alternatives and C the cost of one bounded constrained route search, the conservative scheduler bound is O((A+2) * M * S * (R+1) * C), plus O(M log M) ordering and O(M+S) reservation/state storage. See [Phase 6 mission scheduling](docs/phase-6-mission-scheduling.md) for constraints, assumptions, detailed bounds and limitations.
+
+Phase 6 Release build: **0 warnings/errors**; **186 tests passed**, **0 failed/skipped**. Thirteen new tests cover inventory/storage reservations, sequential ship state, empty repositioning, combined fuel/reliability, greedy baseline comparison, order repair, invalid inputs, truncated route alternatives and snapshot immutability. The CLI schedules the built-in medicine mission from hour 0 to 15 over route 100, consuming 25 fuel with combined reliability 0.9603. The baseline and improved fixture both schedule one mission; no performance or quality gain is claimed.
+
+Phase 6 is complete. Phase 7 infrastructure optimization requires a new explicit request.
 
 ## Ethical and reproducibility notes
 

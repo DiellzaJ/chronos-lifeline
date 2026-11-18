@@ -16,12 +16,14 @@ if (args.Length > 0 && args[0] == "forecast-compare")
     return args.Length == 1 ? ForecastDemonstration.Compare() : Usage();
 if (args.Length > 0 && args[0] == "allocate")
     return RunAllocation(args);
+if (args.Length > 0 && args[0] == "schedule")
+    return RunSchedule(args);
 
 if (args.Length > 1 || (args.Length == 1 && args[0] != "example"))
     return Usage();
 
 var example = ExampleGalaxy.Create();
-Console.WriteLine("Chronos LIFELINE — Phase 1 example (simulation time: 0 hours)");
+Console.WriteLine("Chronos LIFELINE — deterministic example summary (simulation time: 0 hours)");
 Console.WriteLine($"Locations: {example.Graph.LocationCount}; routes: {example.Graph.RouteCount}; " +
     $"available routes: {example.Graph.Routes.Count(route => route.Metrics.IsAvailable)}");
 foreach (var location in example.Graph.Locations.OrderBy(location => location.Id))
@@ -29,7 +31,7 @@ foreach (var location in example.Graph.Locations.OrderBy(location => location.Id
         $"outgoing routes {example.Graph.GetOutgoingRoutes(location.Id).Count()}");
 Console.WriteLine($"Spacecraft: {example.Spacecraft.Count}; missions: {example.Missions.Count}; " +
     $"infrastructure options: {example.Infrastructure.Count}; unapplied events: {example.Events.Count}");
-Console.WriteLine("Foundation only: no routing, prediction, scheduling or optimization is performed.");
+Console.WriteLine("Example summary only: no route search, forecasting, scheduling or mutation is performed.");
 return 0;
 
 static int RunRoute(string[] arguments)
@@ -116,6 +118,7 @@ static int Usage()
     Console.Error.WriteLine("       Chronos.Cli forecast [horizon-hours]");
     Console.Error.WriteLine("       Chronos.Cli forecast-compare");
     Console.Error.WriteLine("       Chronos.Cli allocate [resource] [horizon-hours] [quantity-quantum]");
+    Console.Error.WriteLine("       Chronos.Cli schedule [local-search-budget]");
     Console.Error.WriteLine("       Resources: food, water, energy, fuel, medicine, rare-minerals, construction-materials");
     Console.Error.WriteLine("Commands use built-in example galaxies.");
     return 1;
@@ -132,4 +135,13 @@ static int RunAllocation(string[] arguments)
         (arguments.Length >= 4 && (!AllocationDemonstration.TryQuantity(arguments[3], out quantum) || quantum == 0)))
         return Usage();
     return AllocationDemonstration.Show(resource, horizon, quantum);
+}
+
+static int RunSchedule(string[] arguments)
+{
+    var budget = 64;
+    if (arguments.Length > 2 || (arguments.Length == 2 &&
+        (!int.TryParse(arguments[1], NumberStyles.None, CultureInfo.InvariantCulture, out budget) || budget < 0)))
+        return Usage();
+    return SchedulingDemonstration.Show(budget);
 }

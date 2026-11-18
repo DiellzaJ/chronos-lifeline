@@ -223,5 +223,6 @@ resource entries are unmodeled, not certified healthy or infinite supply.
 Numbers use invariant culture. Invalid commands/horizons exit 1, numeric forecast
 overflow exits 3, and normal forecasts (including warnings) exit 0.
 
-Phase 4 is complete. **Phase 5 resource allocation remains unimplemented and
-requires a new explicit request.**
+At Phase 4 completion, Phase 5 was unimplemented and required a new explicit
+request. The subsequent request authorized it; see `phase-5-resource-allocation.md`
+for its separate implementation and validation.

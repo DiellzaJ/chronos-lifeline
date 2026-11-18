@@ -1,6 +1,6 @@
 # Chronos LIFELINE — development roadmap
 
-This roadmap covers the assignment end-to-end. Work sequentially. **Only Phase 1 is authorized by the initial Codex master prompt**. The user subsequently authorized Phases 2, 3 and 4, which are now complete. No phase beyond Phase 4 is authorized. When a phase is completed, review the code/tests/commits and explicitly request the next phase.
+This roadmap covers the assignment end-to-end. Work sequentially. **Only Phase 1 is authorized by the initial Codex master prompt**. The user subsequently authorized Phases 2–5, which are now complete. No phase beyond Phase 5 is authorized. When a phase is completed, review the code/tests/commits and explicitly request the next phase.
 
 ## Phase 0 — Repository bootstrap (complete)
 - Git repository, `.gitignore`, `.editorconfig`, README, instructions, assignment copy, roadmap and Codex master prompt.
@@ -45,7 +45,7 @@ This roadmap covers the assignment end-to-end. Work sequentially. **Only Phase 1
 **Exit:** several feasible route choices and an explicit quality/computation tradeoff.
 
 ## Phase 4 — Shortage prediction
-**Status:** complete. See [forecasting report](phase-4-shortage-forecasting.md) for units, safety/deadline conventions, snapshot changes, correctness, costs, tests and the reactive-baseline comparison. Phase 5 requires a new explicit request.
+**Status:** complete. See [forecasting report](phase-4-shortage-forecasting.md) for units, safety/deadline conventions, snapshot changes, correctness, costs, tests and the reactive-baseline comparison.
 
 - Forecast stock using production/consumption and storage bounds, including zero/positive net change.
 - Trigger proactive supply alerts with deadlines and safety stock.
@@ -54,6 +54,8 @@ This roadmap covers the assignment end-to-end. Work sequentially. **Only Phase 1
 **Exit:** reproducible shortage alerts and edge-case tests.
 
 ## Phase 5 — Resource allocation
+**Status:** complete. See [allocation report](phase-5-resource-allocation.md) for the integer flow model, source/demand construction, reduction, conservation, shortage semantics, proofs, costs, tests and limitations. Phase 6 requires a new explicit request.
+
 - Define supply/demand over candidate source-destination pairs; build a reduced transportation network.
 - Implement minimum-cost flow (e.g. successive shortest augmenting path with residual edges and potentials), not an external solver.
 - Include shortage penalties and quotas/capacities; return partial or infeasible allocations safely.

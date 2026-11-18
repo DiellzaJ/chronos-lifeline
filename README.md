@@ -28,7 +28,8 @@ C# with **.NET 10 LTS**, console-first solution and separated core/algorithm/PUL
 - **Phase 2:** implemented — Dijkstra single-objective routing, route reconstruction, search telemetry, CLI queries and oracle-based tests.
 - **Phase 3:** implemented — normalized objectives, bounded Pareto route alternatives, hard routing constraints and A* with validated bounds/fallback.
 - **Phase 4:** implemented — constant-rate resource forecasts, safety/lead-time alerts, explicit rate/population snapshot changes and a reactive-baseline comparison.
-- PULSE remains an empty scaffold. Allocation, scheduling and simulation are not implemented.
+- **Phase 5:** implemented — from-scratch minimum-cost flow, reduced single-resource networks, conserved proposals and explicit shortages/quantization.
+- PULSE remains an empty scaffold. Scheduling and simulation are not implemented.
 - Only small-fixture routing measurements exist; no extreme-scale results are claimed.
 
 ## Build, test and run
@@ -101,7 +102,25 @@ Final Release build: **0 warnings/errors**; **142 tests passed**, **0 failed/ski
 
 The Silent Famine fixture warns at hour 0, identifies dispatch due at hour 5 while stock is still 20, and predicts depletion at hour 15. Reactive detection begins at hour 15. This demonstrates warning lead time; no deliveries or survival improvements have been executed.
 
-Phase 4 is complete. Phase 5 (resource allocation) requires a new explicit request. No later phase starts automatically.
+## Phase 5 technical report
+
+The allocator builds a single-resource corridor network from current stock and forecasts. Exact integer flow quanta and cost ticks support residual rerouting, shared route allowances, protected export budgets and receiving-storage limits. Artificial shortage arcs account for unmet demand without creating resources; completing the optimization is distinct from supplying all demand. Fractional demand outside the selected quantum stays visible.
+
+The solver implements successive shortest augmenting paths with potentials and a standard priority queue. For compact N vertices, M arcs and A augmentations, time is O(N+M + A*(N + M log(M+1))) and space O(N+M). The cap can stop optimization with a conserved, explicitly incomplete proposal. See the [Phase 5 report](docs/phase-5-resource-allocation.md) for the objective, equations, correctness proof, reduction costs, baseline tests and limitations.
+
+```sh
+dotnet build -c Release --disable-build-servers
+dotnet test -c Release --disable-build-servers
+dotnet run -c Release --no-build --project src/Chronos.Cli -- allocate
+dotnet run -c Release --no-build --project src/Chronos.Cli -- allocate food 24 0.25
+dotnet run -c Release --no-build --project src/Chronos.Cli -- allocate medicine 40
+```
+
+Final Release build: **0 warnings/errors**; **173 tests passed**, **0 failed/skipped**, retaining all 142 previous cases. New tests include 90 exhaustive flow networks, 90 exhaustive transportation tables, conservation/storage/scarcity/quantization boundaries and a greedy counterexample (100 ticks versus 2 with residual repair). CLI checks passed allocation inputs, repeatability, shortages, zero/fractional demand, numeric failures and prior commands.
+
+The default example proposes 18 food units on route 100: donor remaining stock 482, recipient resulting stock 48, transport/risk cost 288 ticks and no modeled shortage. No stock or spacecraft state is changed. These are quantized current-stock proposals requiring fleet scheduling, timing and fresh-state reservations; independent resource calls do not reserve shared budgets. Dynamic source-waste costs remain later integration work.
+
+Phase 5 is complete. Phase 6 (fleet and mission scheduling) requires a new explicit request. No later phase starts automatically.
 
 ## Ethical and reproducibility notes
 

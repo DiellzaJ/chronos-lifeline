@@ -1,6 +1,7 @@
 using System.Globalization;
 using Chronos.Algorithms.Routing;
 using Chronos.Core.Examples;
+using Chronos.Core.Domain;
 
 if (args.Length > 0 && args[0] is "route" or "route-astar")
     return RunRoute(args);
@@ -13,6 +14,8 @@ if (args.Length > 0 && args[0] == "forecast")
     return RunForecast(args);
 if (args.Length > 0 && args[0] == "forecast-compare")
     return args.Length == 1 ? ForecastDemonstration.Compare() : Usage();
+if (args.Length > 0 && args[0] == "allocate")
+    return RunAllocation(args);
 
 if (args.Length > 1 || (args.Length == 1 && args[0] != "example"))
     return Usage();
@@ -112,6 +115,21 @@ static int Usage()
     Console.Error.WriteLine("       Chronos.Cli routing-compare");
     Console.Error.WriteLine("       Chronos.Cli forecast [horizon-hours]");
     Console.Error.WriteLine("       Chronos.Cli forecast-compare");
+    Console.Error.WriteLine("       Chronos.Cli allocate [resource] [horizon-hours] [quantity-quantum]");
+    Console.Error.WriteLine("       Resources: food, water, energy, fuel, medicine, rare-minerals, construction-materials");
     Console.Error.WriteLine("Commands use built-in example galaxies.");
     return 1;
+}
+
+static int RunAllocation(string[] arguments)
+{
+    var resource = ResourceType.Food;
+    var horizon = 24.0;
+    var quantum = 1.0;
+    if (arguments.Length > 4 ||
+        (arguments.Length >= 2 && !AllocationDemonstration.TryResource(arguments[1], out resource)) ||
+        (arguments.Length >= 3 && !AllocationDemonstration.TryQuantity(arguments[2], out horizon)) ||
+        (arguments.Length >= 4 && (!AllocationDemonstration.TryQuantity(arguments[3], out quantum) || quantum == 0)))
+        return Usage();
+    return AllocationDemonstration.Show(resource, horizon, quantum);
 }

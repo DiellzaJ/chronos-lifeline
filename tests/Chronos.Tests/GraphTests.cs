@@ -103,6 +103,25 @@ public sealed class GraphTests
     }
 
     [Fact]
+    public void LocationSnapshotCanBeReplacedWithoutLosingOutgoingRouteIds()
+    {
+        var graph = new GalaxyGraph();
+        graph.AddLocation(Location(0));
+        graph.AddLocation(Location(1));
+        graph.AddRoute(new Route(8, 0, 1, Metrics()));
+        var before = graph.Revision;
+        var replacement = new Location(0, "Changed", LocationKind.Colony, new(1, 2, 3), 50,
+            1, 2, 3, []);
+
+        graph.UpdateLocation(replacement);
+
+        Assert.Same(replacement, graph.GetLocation(0));
+        Assert.Equal(8, Assert.Single(graph.GetOutgoingRoutes(0)).Id);
+        Assert.Equal(before + 1, graph.Revision);
+        Assert.Equal(1, graph.GetRoute(8).DestinationId);
+    }
+
+    [Fact]
     public void DuplicateIdsDoNotOverwriteOrAdvanceRevision()
     {
         var graph = new GalaxyGraph();

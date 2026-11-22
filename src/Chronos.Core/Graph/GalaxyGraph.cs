@@ -41,6 +41,15 @@ public sealed class GalaxyGraph
 
     public Location GetLocation(int id) => GetVertex(id).Location;
 
+    /// <summary>Replaces a location snapshot without changing its stable ID.</summary>
+    public void UpdateLocation(Location location)
+    {
+        ArgumentNullException.ThrowIfNull(location);
+        var old = GetVertex(location.Id);
+        vertices[location.Id] = new Vertex(location) { OutgoingRouteIds = old.OutgoingRouteIds };
+        Revision++;
+    }
+
     public Route GetRoute(int id)
     {
         Guard.Id(id, nameof(id));

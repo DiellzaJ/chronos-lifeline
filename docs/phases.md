@@ -1,6 +1,6 @@
 # Chronos LIFELINE — development roadmap
 
-This roadmap covers the assignment end-to-end. Work sequentially. **Only Phase 1 is authorized by the initial Codex master prompt**. The user subsequently authorized Phases 2–7, which are now complete. No phase beyond Phase 7 is authorized. When a phase is completed, review the code/tests/commits and explicitly request the next phase.
+This roadmap covers the assignment end-to-end. Work sequentially. **Only Phase 1 is authorized by the initial Codex master prompt**. The user subsequently authorized Phases 2–8, which are now complete. No phase beyond Phase 8 is authorized. When a phase is completed, review the code/tests/commits and explicitly request the next phase.
 
 ## Phase 0 — Repository bootstrap (complete)
 - Git repository, `.gitignore`, `.editorconfig`, README, instructions, assignment copy, roadmap and Codex master prompt.
@@ -73,7 +73,7 @@ This roadmap covers the assignment end-to-end. Work sequentially. **Only Phase 1
 **Exit:** feasible multi-ship schedules with measurable gains/losses.
 
 ## Phase 7 — Infrastructure construction
-**Status:** complete. See [infrastructure report](phase-7-infrastructure-optimization.md) for the configurable benefit model, conservative budget units, 0/1 DP, greedy baseline, time horizon, correctness, costs, tests and limits. Phase 8 requires a new explicit request.
+**Status:** complete. See [infrastructure report](phase-7-infrastructure-optimization.md) for the configurable benefit model, conservative budget units, 0/1 DP, greedy baseline, time horizon, correctness, costs, tests and limits. Phase 8 was subsequently authorized and is complete below.
 
 - Define construction choices, resource impact, budget and construction delay.
 - Implement budgeted knapsack-style dynamic programming on discretized budget and discuss precision/complexity.
@@ -82,6 +82,8 @@ This roadmap covers the assignment end-to-end. Work sequentially. **Only Phase 1
 **Exit:** auditable construction recommendations that never exceed budget.
 
 ## Phase 8 — Event-driven simulator and evaluation
+**Status:** complete. See [event simulation report](phase-8-event-simulation.md) for deterministic queue ordering, event effects, resource/cargo lifecycle, the global-rerun baseline, scoring, telemetry, tests and limitations. Phase 9 requires a new explicit request.
+
 - Implement discrete simulation steps/event queue: wormhole collapse, piracy, route change, ship loss, demand shock, new colony, emergency mission, etc.
 - Track mission lifecycle and in-flight cargo consistently; do not double-count resources.
 - Implement complete reoptimization baseline after each event.

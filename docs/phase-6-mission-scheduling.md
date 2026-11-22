@@ -121,4 +121,6 @@ The proposal uses static inventory snapshots and does not apply resource changes
 mission lifecycle transitions, uncertainty distributions, operating-cost scoring,
 time-slot route congestion or event-driven invalidation. Local improvement only
 relocates mission order and can miss beneficial swaps or assignments outside the
-bounded neighborhood. Phase 7 infrastructure optimization remains unimplemented.
+bounded neighborhood. At Phase 6 completion, Phase 7 infrastructure optimization
+was unimplemented; the subsequent request authorized it. See
+`phase-7-infrastructure-optimization.md` for the separate implementation.

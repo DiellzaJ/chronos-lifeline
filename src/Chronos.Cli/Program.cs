@@ -18,6 +18,8 @@ if (args.Length > 0 && args[0] == "allocate")
     return RunAllocation(args);
 if (args.Length > 0 && args[0] == "schedule")
     return RunSchedule(args);
+if (args.Length > 0 && args[0] == "infrastructure")
+    return RunInfrastructure(args);
 
 if (args.Length > 1 || (args.Length == 1 && args[0] != "example"))
     return Usage();
@@ -119,6 +121,7 @@ static int Usage()
     Console.Error.WriteLine("       Chronos.Cli forecast-compare");
     Console.Error.WriteLine("       Chronos.Cli allocate [resource] [horizon-hours] [quantity-quantum]");
     Console.Error.WriteLine("       Chronos.Cli schedule [local-search-budget]");
+    Console.Error.WriteLine("       Chronos.Cli infrastructure [budget-credits] [cost-quantum] [horizon-hours]");
     Console.Error.WriteLine("       Resources: food, water, energy, fuel, medicine, rare-minerals, construction-materials");
     Console.Error.WriteLine("Commands use built-in example galaxies.");
     return 1;
@@ -144,4 +147,17 @@ static int RunSchedule(string[] arguments)
         (!int.TryParse(arguments[1], NumberStyles.None, CultureInfo.InvariantCulture, out budget) || budget < 0)))
         return Usage();
     return SchedulingDemonstration.Show(budget);
+}
+
+static int RunInfrastructure(string[] arguments)
+{
+    var budget = 200.0;
+    var quantum = 10.0;
+    var horizon = 120.0;
+    if (arguments.Length > 4 ||
+        (arguments.Length >= 2 && !AllocationDemonstration.TryQuantity(arguments[1], out budget)) ||
+        (arguments.Length >= 3 && (!AllocationDemonstration.TryQuantity(arguments[2], out quantum) || quantum == 0)) ||
+        (arguments.Length >= 4 && !AllocationDemonstration.TryQuantity(arguments[3], out horizon)))
+        return Usage();
+    return InfrastructureDemonstration.Show(budget, quantum, horizon);
 }

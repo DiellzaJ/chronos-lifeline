@@ -1,6 +1,6 @@
 # Chronos LIFELINE — development roadmap
 
-This roadmap covers the assignment end-to-end. Work sequentially. **Only Phase 1 is authorized by the initial Codex master prompt**. The user subsequently authorized Phases 2–6, which are now complete. No phase beyond Phase 6 is authorized. When a phase is completed, review the code/tests/commits and explicitly request the next phase.
+This roadmap covers the assignment end-to-end. Work sequentially. **Only Phase 1 is authorized by the initial Codex master prompt**. The user subsequently authorized Phases 2–7, which are now complete. No phase beyond Phase 7 is authorized. When a phase is completed, review the code/tests/commits and explicitly request the next phase.
 
 ## Phase 0 — Repository bootstrap (complete)
 - Git repository, `.gitignore`, `.editorconfig`, README, instructions, assignment copy, roadmap and Codex master prompt.
@@ -64,7 +64,7 @@ This roadmap covers the assignment end-to-end. Work sequentially. **Only Phase 1
 **Exit:** feasible resource allocation proposals with verified conservation.
 
 ## Phase 6 — Fleet and mission scheduling
-**Status:** complete. See [mission scheduling report](phase-6-mission-scheduling.md) for the deterministic greedy baseline, route/ship constraints, reservations, bounded improvement, correctness, costs, tests and limitations. Phase 7 requires a new explicit request.
+**Status:** complete. See [mission scheduling report](phase-6-mission-scheduling.md) for the deterministic greedy baseline, route/ship constraints, reservations, bounded improvement, correctness, costs, tests and limitations. Phase 7 was subsequently authorized and is complete below.
 
 - Deterministic priority/urgency heuristic using mission deadlines, ship position, capabilities and availability.
 - Enforce ship cargo/fuel/availability, route capacities and inventory reservation.
@@ -73,6 +73,8 @@ This roadmap covers the assignment end-to-end. Work sequentially. **Only Phase 1
 **Exit:** feasible multi-ship schedules with measurable gains/losses.
 
 ## Phase 7 — Infrastructure construction
+**Status:** complete. See [infrastructure report](phase-7-infrastructure-optimization.md) for the configurable benefit model, conservative budget units, 0/1 DP, greedy baseline, time horizon, correctness, costs, tests and limits. Phase 8 requires a new explicit request.
+
 - Define construction choices, resource impact, budget and construction delay.
 - Implement budgeted knapsack-style dynamic programming on discretized budget and discuss precision/complexity.
 - Compare to greedy benefit/cost baseline; consider prerequisite constraints if modeled.

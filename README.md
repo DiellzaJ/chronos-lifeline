@@ -30,7 +30,8 @@ C# with **.NET 10 LTS**, console-first solution and separated core/algorithm/PUL
 - **Phase 4:** implemented — constant-rate resource forecasts, safety/lead-time alerts, explicit rate/population snapshot changes and a reactive-baseline comparison.
 - **Phase 5:** implemented — from-scratch minimum-cost flow, reduced single-resource networks, conserved proposals and explicit shortages/quantization.
 - **Phase 6:** implemented — deterministic greedy mission scheduling, ship repositioning, hard route/fuel/deadline/capability checks, conservative inventory reservations and bounded order repair.
-- PULSE remains an empty scaffold. Infrastructure optimization and event-driven simulation are not implemented.
+- **Phase 7:** implemented — budgeted 0/1 infrastructure selection using discretized dynamic programming and a benefit/cost greedy baseline. See [Phase 7 report](docs/phase-7-infrastructure-optimization.md).
+- PULSE remains an empty scaffold. Event-driven simulation is not implemented.
 - Only small-fixture routing measurements exist; no extreme-scale results are claimed.
 
 ## Build, test and run
@@ -142,7 +143,13 @@ For M candidate missions, S ships, A bounded order-repair reconstructions, R rou
 
 Phase 6 Release build: **0 warnings/errors**; **186 tests passed**, **0 failed/skipped**. Thirteen new tests cover inventory/storage reservations, sequential ship state, empty repositioning, combined fuel/reliability, greedy baseline comparison, order repair, invalid inputs, truncated route alternatives and snapshot immutability. The CLI schedules the built-in medicine mission from hour 0 to 15 over route 100, consuming 25 fuel with combined reliability 0.9603. The baseline and improved fixture both schedule one mission; no performance or quality gain is claimed.
 
-Phase 6 is complete. Phase 7 infrastructure optimization requires a new explicit request.
+Phase 6 was complete before the user authorized Phase 7. Phase 7 is now complete; Phase 8 requires a new explicit request.
+
+## Phase 7 — infrastructure construction
+
+`infrastructure [budget-credits] [cost-quantum] [horizon-hours]` prints a bounded 0/1 dynamic programming proposal and a deterministic benefit/cost greedy comparison for the built-in galaxy. Budget units round the available budget down and each project's cost up, preserving the hard credit limit at the cost of potentially excluding combinations. Benefits use configurable illustrative weights; they are not a calibrated civilization score. DP is exact only for this additive, discretized model. The report describes correctness, complexity, state limits, validation and limitations.
+
+The Phase 7 Release build completed with 0 warnings/errors and the full suite passed 199 tests. Small exhaustive subset checks support the discretized model; no scaling or general construction-quality claim is made.
 
 ## Ethical and reproducibility notes
 

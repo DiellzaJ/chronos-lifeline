@@ -1,5 +1,7 @@
 # Evaluation plan (to be executed, not fabricated)
 
+Phase 11 scenario comparisons are controlled repeat calls to existing algorithms, not benchmark experiments. Report the actual returned objective/statistics and any configuration mismatch; do not infer speed/quality gains from before/after values. Scenario JSON fixtures are for correctness and demonstrations. PULSE preview elapsed/managed allocation fields are single-call diagnostics; managed allocated bytes are not peak resident memory.
+
 ## Assignment dataset tiers
 
 | Tier | Planets | Routes | Missions |

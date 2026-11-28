@@ -2,7 +2,7 @@
 
 **Predictive Galactic Survival Engine** — a C#/.NET implementation of the university assignment **Chronos Nexus: Autonomous Interstellar Civilization Optimization**.
 
-This repository contains a completed ten-phase undergraduate **Design and Analysis of Algorithms** project. It provides reproducible algorithmic methods for a dynamic interstellar civilization, with explicit constraints, complexity, evaluation evidence and limitations.
+This repository contains a completed eleven-phase undergraduate **Design and Analysis of Algorithms** project. It provides reproducible algorithmic methods for a dynamic interstellar civilization, with explicit constraints, complexity, evaluation evidence and limitations.
 
 ## Algorithmic contribution
 
@@ -34,6 +34,7 @@ C# with **.NET 10 LTS**, console-first solution and separated core/algorithm/PUL
 - **Phase 8:** implemented — deterministic event-driven state simulation, cargo lifecycle accounting, global scheduler reruns and normalized score/telemetry. See [Phase 8 report](docs/phase-8-event-simulation.md).
 - **Phase 9:** implemented — PULSE dependency indexes, regret-ranked local repair, merged-plan validation and global fallback. See [Phase 9 report](docs/phase-9-pulse.md).
 - **Phase 10:** implemented — deterministic assignment-tier generators, repeated routing/scheduling/PULSE comparisons, adversarial A* tie case, adaptive recommendations and versioned route-query JSON. See [Phase 10 evaluation](docs/phase-10-evaluation.md).
+- **Phase 11:** implemented — validated interactive scenario workspace, full scenario JSON v1, real algorithm execution on edited snapshots, baseline comparisons and a separate PULSE repair preview. See [Phase 11 report](docs/phase-11-interactive-scenarios.md).
 - Route planning was measured on generated inputs through 100,000 locations and 1,000,000 routes. This does not establish large-scale mission scheduling, whole-simulation or peak-memory performance.
 
 ## Build, test and run
@@ -53,11 +54,33 @@ dotnet run --no-build --project src/Chronos.Cli -- pulse-benchmark 7
 dotnet run --no-build --project src/Chronos.Cli -- generate small /tmp/chronos-small.json 42
 dotnet run --no-build --project src/Chronos.Cli -- route-json /tmp/chronos-small.json astar
 dotnet run --no-build --project src/Chronos.Cli -- benchmark small 3 42 --json
+dotnet run --no-build --project src/Chronos.Cli -- interactive
+dotnet run --no-build --project src/Chronos.Cli -- scenario-validate testdata/scenarios/route-blocked.json
+dotnet run --no-build --project src/Chronos.Cli -- scenario-run testdata/scenarios/food-shortage.json --mode simulate
+dotnet run --no-build --project src/Chronos.Cli -- pulse-preview testdata/scenarios/route-blocked.json 1
 ```
 
 The example prints four locations, four routes (three available), one spacecraft, one mission, one infrastructure option and one unapplied event. No arguments also select the example; invalid commands return exit code 1. Initial test-package restore requires NuGet access. Build servers are disabled in these commands because sandboxed build-server startup stalled during development.
 
 The `route` command searches the built-in example with `distance`, `time` or `fuel` as a single objective. It prints cost with units, ordered location/route IDs, graph revision, search counters and elapsed milliseconds. For example, `route 10 20 time` returns route 100 with cost 10 hours; `route 10 99 distance` reports unreachable and exits 2. Input errors exit 1, and accumulated-cost overflow exits 3. A baseline path is not a ship-feasible mission plan.
+
+## Phase 11 — interactive scenarios
+
+Start `interactive` to load the deterministic example, inspect/filter/page its entities, change fields by stable ID, add/remove typed events, run existing algorithms, compare results, save/load full scenarios, reset to the baseline or create a new baseline. Use `help` inside the workspace for exact commands. Every edit is validated as a complete candidate; a rejected edit leaves the working snapshot and revision unchanged. Type `back`/`exit` or send EOF to leave.
+
+```sh
+dotnet run --no-build --project src/Chronos.Cli -- interactive
+dotnet run --no-build --project src/Chronos.Cli -- scenario-validate testdata/scenarios/route-blocked.json
+dotnet run --no-build --project src/Chronos.Cli -- scenario-run testdata/scenarios/insufficient-ship-cargo.json --mode schedule
+dotnet run --no-build --project src/Chronos.Cli -- import-route-dataset /tmp/chronos-small.json /tmp/chronos-scenario.json
+dotnet run --no-build --project src/Chronos.Cli -- scenario-run /tmp/chronos-scenario.json --mode simulate
+```
+
+The full scenario JSON v1 contains locations and inventories, routes, spacecraft, missions, infrastructure, six typed dynamic-event variants, horizon, scheduling settings and illustrative scoring weights. It is independent of the legacy route-query JSON; the existing `generate` and `route-json` contracts remain intact. Route-dataset import explicitly supplies a 168-hour horizon and empty event/infrastructure lists because those values are absent from that format. Four deterministic fixtures live in `testdata/scenarios/`.
+
+Phase 11 final verification: `dotnet build -c Release --disable-build-servers` completed with **0 warnings and 0 errors**; `dotnet test -c Release --disable-build-servers` passed **241 tests**, with **0 failures and 0 skipped**. Manual CLI smoke checks confirmed the old no-argument example and `route-json` remain functional, all six custom scenario modes run, legacy route-dataset import/export validates, and the route-blocked PULSE preview uses localized repair on the controlled fixture. These checks do not establish large-scale simulation performance.
+
+Use `compare route|forecast|allocate|schedule|infrastructure|simulate` in the workspace for a baseline/working comparison. It lists field-level input changes first and then reruns the selected existing method against both snapshots. Forecasts, allocation plans and construction choices are proposals. Simulation still uses full scheduler reruns and direct delivery legs. `pulse-preview <event-id>` applies the chosen event to a clone and calls the actual post-event PULSE API separately; it does not insert PULSE into simulation. Its timing and managed-byte counters are diagnostics, not benchmark or peak-memory evidence.
 
 ## Phase 1 technical report
 

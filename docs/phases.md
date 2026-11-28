@@ -1,10 +1,10 @@
 # Chronos LIFELINE — development roadmap
 
-This roadmap covers the assignment end-to-end. Work sequentially. **Only Phase 1 was authorized by the initial Codex master prompt**. The user subsequently authorized Phases 2–10, which are now complete. No phase beyond Phase 10 is defined. All planned implementation phases are complete.
+This roadmap covers the assignment end-to-end. Work sequentially. Phase 1 was authorized by the initial Codex master prompt; the user subsequently authorized Phases 2–10 and later Phase 11. All eleven implementation phases are now complete. No phase beyond Phase 11 is authorized by this roadmap.
 
 ## Phase 0 — Repository bootstrap (complete)
 - Git repository, `.gitignore`, `.editorconfig`, README, instructions, assignment copy, roadmap and Codex master prompt.
-- One genuine bootstrap commit. **No runtime solution is implemented yet.**
+- One genuine bootstrap commit; runtime implementation was added in Phases 1–11 below.
 
 ## Phase 1 — Foundation & dynamic graph
 **Status:** complete. See [foundation report](phase-1-foundation.md) and README for implementation, validation and limitations.
@@ -110,6 +110,16 @@ This roadmap covers the assignment end-to-end. Work sequentially. **Only Phase 1
 - Optimize only measured bottlenecks; maintain correctness tests.
 - Complete README technical report: formal problem, model, algorithms, pseudocode, correctness, best/worst/average where meaningful, space, baselines, plots, tables, limitations, conclusions.
 **Exit:** reproducible package with executable tests, docs and observed results, no invented numbers.
+
+## Phase 11 — Interactive simulation & custom scenarios
+**Status:** complete. See [Phase 11 report](phase-11-interactive-scenarios.md) for the full scenario schema, workspace invariants, CLI examples, complexity and limitations.
+
+- Add a validated baseline/working scenario workspace with transactional edits, reset, revision tracking, filtering and pagination.
+- Add a full versioned scenario JSON format while preserving the Phase 10 route-query format and commands.
+- Run existing route, forecast, allocation, scheduling, infrastructure and simulation algorithms against custom snapshots; do not add a new optimizer.
+- Compare baseline and working inputs/results. Expose PULSE through a separate post-event preview, not through simulator integration.
+- Add deterministic examples, tests and documentation for editing, imports, event payloads and result boundaries.
+**Exit:** custom scenarios load, validate, edit, export and execute through existing algorithms; automated tests and the Release build pass.
 
 ## Commit discipline
 - Commit changes as logically completed, tested increments; avoid a single giant commit.

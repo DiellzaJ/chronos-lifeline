@@ -2,7 +2,7 @@
 
 **Predictive Galactic Survival Engine** — a C#/.NET implementation of the university assignment **Chronos Nexus: Autonomous Interstellar Civilization Optimization**.
 
-This repository is being developed incrementally for a **Design and Analysis of Algorithms** course. The goal is to provide reproducible, correct and measurable algorithmic methods for a dynamic interstellar civilization, not merely a visual simulation.
+This repository contains a completed ten-phase undergraduate **Design and Analysis of Algorithms** project. It provides reproducible algorithmic methods for a dynamic interstellar civilization, with explicit constraints, complexity, evaluation evidence and limitations.
 
 ## Algorithmic contribution
 
@@ -19,7 +19,7 @@ This repository is being developed incrementally for a **Design and Analysis of 
 
 ## Technology
 
-C# with **.NET 10 LTS**, console-first solution and separated core/algorithm/PULSE/CLI/test projects. No ASP.NET, database or GUI is needed for the algorithmic requirements.
+C# with **.NET 10 LTS**, console-first solution and separated core/algorithm/PULSE/evaluation/CLI/test projects. No ASP.NET, database or GUI is needed for the algorithmic requirements.
 
 ## Project state
 
@@ -33,7 +33,8 @@ C# with **.NET 10 LTS**, console-first solution and separated core/algorithm/PUL
 - **Phase 7:** implemented — budgeted 0/1 infrastructure selection using discretized dynamic programming and a benefit/cost greedy baseline. See [Phase 7 report](docs/phase-7-infrastructure-optimization.md).
 - **Phase 8:** implemented — deterministic event-driven state simulation, cargo lifecycle accounting, global scheduler reruns and normalized score/telemetry. See [Phase 8 report](docs/phase-8-event-simulation.md).
 - **Phase 9:** implemented — PULSE dependency indexes, regret-ranked local repair, merged-plan validation and global fallback. See [Phase 9 report](docs/phase-9-pulse.md).
-- Only small-fixture routing measurements exist; no extreme-scale results are claimed.
+- **Phase 10:** implemented — deterministic assignment-tier generators, repeated routing/scheduling/PULSE comparisons, adversarial A* tie case, adaptive recommendations and versioned route-query JSON. See [Phase 10 evaluation](docs/phase-10-evaluation.md).
+- Route planning was measured on generated inputs through 100,000 locations and 1,000,000 routes. This does not establish large-scale mission scheduling, whole-simulation or peak-memory performance.
 
 ## Build, test and run
 
@@ -46,6 +47,12 @@ dotnet run --no-build --project src/Chronos.Cli -- example
 dotnet run --no-build --project src/Chronos.Cli -- route 10 20 distance
 dotnet run --no-build --project src/Chronos.Cli -- schedule
 dotnet run --no-build --project src/Chronos.Cli -- pulse-compare
+dotnet run --no-build --project src/Chronos.Cli -- benchmark small 7 42
+dotnet run --no-build --project src/Chronos.Cli -- schedule-benchmark small 7 42 4
+dotnet run --no-build --project src/Chronos.Cli -- pulse-benchmark 7
+dotnet run --no-build --project src/Chronos.Cli -- generate small /tmp/chronos-small.json 42
+dotnet run --no-build --project src/Chronos.Cli -- route-json /tmp/chronos-small.json astar
+dotnet run --no-build --project src/Chronos.Cli -- benchmark small 3 42 --json
 ```
 
 The example prints four locations, four routes (three available), one spacecraft, one mission, one infrastructure option and one unapplied event. No arguments also select the example; invalid commands return exit code 1. Initial test-package restore requires NuGet access. Build servers are disabled in these commands because sandboxed build-server startup stalled during development.
@@ -164,6 +171,49 @@ Phase 8 Release build: 0 warnings/errors; full suite: 210 passed. The CLI fixtur
 `PulseReplanner` accepts a post-event state snapshot and the previous assignment plan. Reverse indexes map route, ship, location and `(location, resource)` dependencies to affected missions. Closure expands through shared ship schedules and inventory reservations; unaffected assignments remain fixed. A bounded local scheduler prioritizes by a delay-regret proxy combining mission utility, deadline pressure, forecast stockout relative to planned arrival, population, resource criticality, strategic importance, reliability/risk and route-search completeness. The merged schedule is checked against route, ship, timing, stock and storage constraints; oversized, incomplete or invalid repairs fall back to full reoptimization. `pulse-compare` shows blind first-feasible, full improved scheduling and PULSE on one fixed event fixture.
 
 Phase 9 adds 10 deterministic tests; the full suite passes 220 tests. The CLI fixture preserves one independent assignment and repairs one affected assignment with equal utility across all three methods. Its one-run timing and managed allocation are diagnostics only, not performance evidence. See [Phase 9 report](docs/phase-9-pulse.md) for the formula, proof obligations, complexity and limitations.
+
+## Final technical report — Phase 10
+
+### Problem model and assumptions
+
+The galaxy is a directed multigraph `G=(V,E)`: locations are vertices with stable positive integer IDs; routes are directed edges with nonnegative distance, travel time and fuel, bounded risk/reliability, cargo capacity and availability. A route update preserves its ID and changes the graph revision. No reverse travel is implied. Resource stocks, capacities and production/consumption are resource units and units per simulation hour. Mission deadlines and availability use simulation hours. Probabilities are in `[0,1]`.
+
+Each subsystem returns a feasible proposal under its own stated model. The implementation does not solve one monolithic global objective. Hard constraints (route direction/availability, ship fuel/cargo/capabilities/deadlines, stock/storage, construction budget) are checked independently of soft priorities. The event simulator reports a normalized illustrative score combining population survival, resource security, completed mission utility and reliability; these weights are disclosed in the Phase 8 report and are not supplied by the professor. No solver is claimed to produce a globally optimal civilization plan.
+
+### Algorithm design and correctness
+
+| Component | Method and invariant | Cost model / guarantee |
+|---|---|---|
+| Single-objective routing | Lazy-priority-queue Dijkstra; finalized nonnegative labels yield minimum additive cost. Stable route predecessors reconstruct directed paths. | Expected `O(V + E log(E+1))` time and `O(V+E)` space; unreachable is explicit. |
+| Constrained routing | Bounded Pareto labels over distance, time, fuel, risk, reliability and score; discard dominated labels; validate the Euclidean A* bound before using it. Each retained label is an actual feasible walk. | With generated labels `G`, examined adjacency entries `B`, per-vertex cap `K`, and returned paths `P` of length at most `L`: `O(V+E + B K + G log(G+1) + K² + P L)` when heuristic validation runs; `O(V+G)` workspace. Caps can make an empty result inconclusive and provide no approximation ratio. |
+| Shortage forecast | Constant-rate stock accounting with analytic depletion/safety/dispatch boundaries. | `O(1)` time/space per inventory snapshot under the stated rate model. |
+| Resource allocation | From-scratch successive shortest augmenting paths with residual reverse edges, integer potentials and shortage arcs; quantities/costs are conservatively quantized. | For compact network `N` vertices, `M` arcs and `A` augmentations: `O(N+M + A(N + M log(M+1)))`, `O(N+M)` space; capped/quantized proposal is not continuous global optimum. |
+| Mission scheduling | Deterministic first-feasible and best-fit greedy plans plus bounded mission-order relocation; recheck ship, route and inventory constraints after each reconstruction. | For `M` missions, `S` ships, `A` reconstruction attempts, route-output cap `R` and one bounded routing call `C`: `O((A+2)MS(R+1)C + M log M)` plus `O(M+S)` reservation state. Heuristic, no global guarantee. |
+| Infrastructure | 0/1 dynamic programming on conservatively discretized credit budget; descending capacity update prevents reusing an option. | `O(nB)` time and `O(B+P)` state/backpointer space for `n` options, budget units `B`, retained path nodes `P`; exact only for the discretized additive model. |
+| Event repair / PULSE | Map changed dependencies to assignments, close over shared ship/inventory reservations, repair locally, validate the merge, then fall back to full scheduling on unsupported/large/invalid cases. | Expected `O(A+C)` reverse-index build for `A` assignments and `C` memberships, closure plus sorting and bounded local scheduler work; full fallback retains scheduler cost. Regret and repair are heuristics, not optimality proofs. |
+
+The algorithms represent distinct techniques: graph search, residual network flow, dynamic programming, greedy construction, local search, forecasting and dependency-aware incremental repair. NP-hard or frontier-exponential components are bounded or approximated explicitly. Correctness checks and detailed pseudocode, assumptions, best/worst-case qualifications and test oracles are recorded per phase in the linked reports above.
+
+### Experimental findings
+
+The final reproducible route benchmark generated the four assignment tiers with fixed seed 42 and compared Dijkstra against A* (two warmups, seven runs). Costs agreed exactly. On the disclosed forward-DAG workloads, A* reduced explored nodes/edges, but its worst case added validation cost without reducing exploration. The small scheduling fixture showed a utility/assignment increase at higher time/allocation cost; the repeated PULSE fixture retained one independent assignment with the same quality as full replanning and lower median time/allocation. These are limited observations, not general rankings.
+
+See [Phase 10 evaluation](docs/phase-10-evaluation.md) for the full measured tables, run ranges, machine/runtime, generated topology, JSON commands, strategy thresholds and experiment limitations. Phase 3 records the dominance-pruning ablation; Phase 4 records forecast warning lead time. No peak resident-memory measurement or whole-civilization quality/scaling result is claimed.
+
+Search-space reduction across the four generated route tiers is shown below. The first line series is Dijkstra and the second is A*. The vertical axis is `log10(examined edges + 1)` so all four scales remain visible.
+
+```mermaid
+xychart-beta
+    title "Route search work by generated tier"
+    x-axis [Small, Medium, Large, Extreme]
+    y-axis "log10(edges + 1)" 0 --> 6
+    line [2.700, 4.000, 5.000, 6.000]
+    line [1.633, 3.244, 2.887, 4.085]
+```
+
+### Remaining limits
+
+The current JSON protocol supports route queries over graph/resource/ship/mission snapshots, not complete infrastructure and polymorphic event ingestion. Generated large datasets contain no wormholes or dynamic hazards; only route search was run at all four tiers. Scheduler/PULSE measurements use small fixtures, and the strategy selector is a rule-based recommendation API rather than a calibrated self-tuning optimizer. Peak process memory was unavailable in the current environment; managed allocation figures must not be read as peak memory.
 
 ## Ethical and reproducibility notes
 

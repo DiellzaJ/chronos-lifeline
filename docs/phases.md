@@ -1,6 +1,6 @@
 # Chronos LIFELINE — development roadmap
 
-This roadmap covers the assignment end-to-end. Work sequentially. **Only Phase 1 is authorized by the initial Codex master prompt**. The user subsequently authorized Phases 2–9, which are now complete. No phase beyond Phase 9 is authorized. When a phase is completed, review the code/tests/commits and explicitly request the next phase.
+This roadmap covers the assignment end-to-end. Work sequentially. **Only Phase 1 was authorized by the initial Codex master prompt**. The user subsequently authorized Phases 2–10, which are now complete. No phase beyond Phase 10 is defined. All planned implementation phases are complete.
 
 ## Phase 0 — Repository bootstrap (complete)
 - Git repository, `.gitignore`, `.editorconfig`, README, instructions, assignment copy, roadmap and Codex master prompt.
@@ -92,7 +92,7 @@ This roadmap covers the assignment end-to-end. Work sequentially. **Only Phase 1
 **Exit:** end-to-end CLI simulation and baseline event rerun.
 
 ## Phase 9 — PULSE algorithm and localized repair
-**Status:** complete. See [PULSE report](phase-9-pulse.md) for urgency/regret units, reverse indexes, dependency closure, local repair, hard-constraint validation, fallback budgets, baseline comparison, complexity and limitations. Phase 10 requires a new explicit request.
+**Status:** complete. See [PULSE report](phase-9-pulse.md) for urgency/regret units, reverse indexes, dependency closure, local repair, hard-constraint validation, fallback budgets, baseline comparison, complexity and limitations. Phase 10 was subsequently authorized and is complete below.
 
 - Define urgency and opportunity cost/regret from delaying a mission (units and baseline model must be explicit).
 - Maintain dependency indexes mapping changed routes/ships/planets/resources to affected assignments.
@@ -102,6 +102,8 @@ This roadmap covers the assignment end-to-end. Work sequentially. **Only Phase 1
 **Exit:** novel algorithm with pseudocode, correctness arguments for hard constraints, complexity bounds and honest limitations.
 
 ## Phase 10 — Adaptive algorithm selection, scaling & final technical report
+**Status:** complete. See [final evaluation report](phase-10-evaluation.md) for deterministic tier generation, repeated route/scheduler/PULSE measurements, worst-case observations, selector policy, JSON interface, complexity and explicit experimental limits.
+
 - Optionally adapt strategy by graph size, urgency, uncertainty and compute budget, with deterministic fallback.
 - Deterministic generators for specified small/medium/large/extreme tiers; hidden-data-ready JSON input and machine-readable output.
 - Benchmark suite with repeated runs, profiling, worst-case tests and search-space-reduction ablations.

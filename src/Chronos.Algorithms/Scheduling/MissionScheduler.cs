@@ -35,6 +35,17 @@ public static class MissionScheduler
 
     public static MissionSchedulingReport Schedule(GalaxyGraph graph, IEnumerable<Spacecraft> spacecraft,
         IEnumerable<Mission> missions, MissionSchedulingOptions? options = null)
+        => ScheduleCore(graph, spacecraft, missions, options, null);
+
+    internal static MissionSchedulingReport ScheduleByPriority(GalaxyGraph graph, IEnumerable<Spacecraft> spacecraft,
+        IEnumerable<Mission> missions, MissionSchedulingOptions options, IReadOnlyDictionary<int, double> extraPriority)
+    {
+        ArgumentNullException.ThrowIfNull(extraPriority);
+        return ScheduleCore(graph, spacecraft, missions, options, extraPriority);
+    }
+
+    public static MissionScheduleResult ScheduleFirstFeasible(GalaxyGraph graph, IEnumerable<Spacecraft> spacecraft,
+        IEnumerable<Mission> missions, MissionSchedulingOptions? options = null)
     {
         ArgumentNullException.ThrowIfNull(graph);
         ArgumentNullException.ThrowIfNull(spacecraft);
@@ -42,20 +53,34 @@ public static class MissionScheduler
         options ??= new MissionSchedulingOptions();
         var ships = spacecraft.ToArray();
         var inputMissions = missions.ToArray();
-        EnsureUniqueIds(ships.Select(ship => ship.Id), "spacecraft");
-        EnsureUniqueIds(inputMissions.Select(mission => mission.Id), "mission");
-        foreach (var ship in ships) _ = graph.GetLocation(ship.LocationId);
-        foreach (var mission in inputMissions)
-        {
-            _ = graph.GetLocation(mission.OriginId);
-            _ = graph.GetLocation(mission.DestinationId);
-            _ = MissionScheduleResult.Utility(mission);
-        }
+        ValidateInputs(graph, ships, inputMissions);
         var revision = graph.Revision;
         var notAwaiting = inputMissions.Where(mission => mission.State is not (MissionState.Pending or MissionState.Assigned))
             .Select(mission => new UnscheduledMission(mission, MissionScheduleFailure.NotAwaitingExecution)).ToArray();
-        var order = inputMissions.Where(mission => mission.State is MissionState.Pending or MissionState.Assigned)
-            .OrderByDescending(mission => mission.Priority).ThenBy(mission => mission.DeadlineHours)
+        var order = DefaultOrder(inputMissions);
+        var started = Stopwatch.GetTimestamp();
+        return ToResult(Build(order, notAwaiting, ships, graph, options, firstFeasible: true),
+            revision, started, 0, 0);
+    }
+
+    private static MissionSchedulingReport ScheduleCore(GalaxyGraph graph, IEnumerable<Spacecraft> spacecraft,
+        IEnumerable<Mission> missions, MissionSchedulingOptions? options,
+        IReadOnlyDictionary<int, double>? extraPriority)
+    {
+        ArgumentNullException.ThrowIfNull(graph);
+        ArgumentNullException.ThrowIfNull(spacecraft);
+        ArgumentNullException.ThrowIfNull(missions);
+        options ??= new MissionSchedulingOptions();
+        var ships = spacecraft.ToArray();
+        var inputMissions = missions.ToArray();
+        ValidateInputs(graph, ships, inputMissions);
+        var revision = graph.Revision;
+        var notAwaiting = inputMissions.Where(mission => mission.State is not (MissionState.Pending or MissionState.Assigned))
+            .Select(mission => new UnscheduledMission(mission, MissionScheduleFailure.NotAwaitingExecution)).ToArray();
+        var order = extraPriority is null ? DefaultOrder(inputMissions) : inputMissions
+            .Where(mission => mission.State is MissionState.Pending or MissionState.Assigned)
+            .OrderByDescending(mission => extraPriority.GetValueOrDefault(mission.Id))
+            .ThenByDescending(mission => mission.Priority).ThenBy(mission => mission.DeadlineHours)
             .ThenByDescending(mission => mission.Importance).ThenBy(mission => mission.Id).ToList();
 
         var baselineStarted = Stopwatch.GetTimestamp();
@@ -99,6 +124,24 @@ public static class MissionScheduler
             allShipCandidates, allRouteSearches, allGeneratedLabels);
         return new MissionSchedulingReport(baseline, improved);
     }
+
+    private static void ValidateInputs(GalaxyGraph graph, Spacecraft[] ships, Mission[] missions)
+    {
+        EnsureUniqueIds(ships.Select(ship => ship.Id), "spacecraft");
+        EnsureUniqueIds(missions.Select(mission => mission.Id), "mission");
+        foreach (var ship in ships) _ = graph.GetLocation(ship.LocationId);
+        foreach (var mission in missions)
+        {
+            _ = graph.GetLocation(mission.OriginId);
+            _ = graph.GetLocation(mission.DestinationId);
+            _ = MissionScheduleResult.Utility(mission);
+        }
+    }
+
+    private static List<Mission> DefaultOrder(IEnumerable<Mission> missions) => missions
+        .Where(mission => mission.State is MissionState.Pending or MissionState.Assigned)
+        .OrderByDescending(mission => mission.Priority).ThenBy(mission => mission.DeadlineHours)
+        .ThenByDescending(mission => mission.Importance).ThenBy(mission => mission.Id).ToList();
 
     private static BuildResult Build(List<Mission> order, UnscheduledMission[] notAwaiting, Spacecraft[] ships, GalaxyGraph graph,
         MissionSchedulingOptions options, bool firstFeasible)

@@ -20,6 +20,7 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\Chronos.Core\Chronos.Core.csproj" />
     <ProjectReference Include="..\..\src\Chronos.Algorithms\Chronos.Algorithms.csproj" />
+    <ProjectReference Include="..\..\src\Chronos.Evaluation\Chronos.Evaluation.csproj" />
     <ProjectReference Include="..\..\src\Chronos.Pulse\Chronos.Pulse.csproj" />
   </ItemGroup>
 

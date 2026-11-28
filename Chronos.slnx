@@ -3,6 +3,7 @@
     <Project Path="src/Chronos.Algorithms/Chronos.Algorithms.csproj" />
     <Project Path="src/Chronos.Cli/Chronos.Cli.csproj" />
     <Project Path="src/Chronos.Core/Chronos.Core.csproj" />
+    <Project Path="src/Chronos.Evaluation/Chronos.Evaluation.csproj" />
     <Project Path="src/Chronos.Pulse/Chronos.Pulse.csproj" />
   </Folder>
   <Folder Name="/tests/">

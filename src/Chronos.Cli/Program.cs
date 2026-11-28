@@ -26,6 +26,18 @@ if (args.Length > 0 && args[0] == "simulate")
             ? SimulationDemonstration.Show(horizon) : Usage();
 if (args.Length > 0 && args[0] == "pulse-compare")
     return args.Length == 1 ? PulseDemonstration.Compare() : Usage();
+if (args.Length > 0 && args[0] == "benchmark")
+    return EvaluationCommands.Benchmark(args);
+if (args.Length > 0 && args[0] == "generate")
+    return await EvaluationCommands.Generate(args);
+if (args.Length > 0 && args[0] == "route-json")
+    return EvaluationCommands.RouteJson(args);
+if (args.Length > 0 && args[0] == "select")
+    return EvaluationCommands.Select(args);
+if (args.Length > 0 && args[0] == "pulse-benchmark")
+    return EvaluationCommands.PulseBenchmark(args);
+if (args.Length > 0 && args[0] == "schedule-benchmark")
+    return EvaluationCommands.ScheduleBenchmark(args);
 
 if (args.Length > 1 || (args.Length == 1 && args[0] != "example"))
     return Usage();
@@ -130,6 +142,12 @@ static int Usage()
     Console.Error.WriteLine("       Chronos.Cli infrastructure [budget-credits] [cost-quantum] [horizon-hours]");
     Console.Error.WriteLine("       Chronos.Cli simulate [horizon-hours]");
     Console.Error.WriteLine("       Chronos.Cli pulse-compare");
+    Console.Error.WriteLine("       Chronos.Cli benchmark <tier> [repetitions] [seed] [--json]");
+    Console.Error.WriteLine("       Chronos.Cli generate <tier> <output.json> [seed]");
+    Console.Error.WriteLine("       Chronos.Cli route-json <input.json> [dijkstra|astar]");
+    Console.Error.WriteLine("       Chronos.Cli select <tier> [urgency-hours] [uncertainty-0..1] [work-budget]");
+    Console.Error.WriteLine("       Chronos.Cli pulse-benchmark [repetitions]");
+    Console.Error.WriteLine("       Chronos.Cli schedule-benchmark [tier] [repetitions] [seed] [improvement-attempts]");
     Console.Error.WriteLine("       Resources: food, water, energy, fuel, medicine, rare-minerals, construction-materials");
     Console.Error.WriteLine("Commands use built-in example galaxies.");
     return 1;

@@ -4,9 +4,9 @@
 
 This repository is being developed incrementally for a **Design and Analysis of Algorithms** course. The goal is to provide reproducible, correct and measurable algorithmic methods for a dynamic interstellar civilization, not merely a visual simulation.
 
-## Proposed algorithmic contribution
+## Algorithmic contribution
 
-**PULSE** — *Predictive Urgency and Localized Search Engine*: a planned hybrid that combines predicted shortage urgency, regret-aware mission priority, and dependency-aware localized replanning. This is a **research/design hypothesis**, not an already-proven algorithm. Its effectiveness must be demonstrated against baselines and its limitations described honestly.
+**PULSE** — *Predictive Urgency and Localized Search Engine*: an implemented heuristic that combines forecast and deadline urgency, dependency-closed schedule repair, bounded local replanning and a full-replan fallback. It is a custom combination of established techniques, not a claim of a new shortest-path or scheduling primitive. Its quality and efficiency remain unproven beyond the recorded fixed fixtures.
 
 ## Source of truth
 
@@ -32,7 +32,7 @@ C# with **.NET 10 LTS**, console-first solution and separated core/algorithm/PUL
 - **Phase 6:** implemented — deterministic greedy mission scheduling, ship repositioning, hard route/fuel/deadline/capability checks, conservative inventory reservations and bounded order repair.
 - **Phase 7:** implemented — budgeted 0/1 infrastructure selection using discretized dynamic programming and a benefit/cost greedy baseline. See [Phase 7 report](docs/phase-7-infrastructure-optimization.md).
 - **Phase 8:** implemented — deterministic event-driven state simulation, cargo lifecycle accounting, global scheduler reruns and normalized score/telemetry. See [Phase 8 report](docs/phase-8-event-simulation.md).
-- PULSE remains an empty scaffold; localized invalidation and repair belong to Phase 9.
+- **Phase 9:** implemented — PULSE dependency indexes, regret-ranked local repair, merged-plan validation and global fallback. See [Phase 9 report](docs/phase-9-pulse.md).
 - Only small-fixture routing measurements exist; no extreme-scale results are claimed.
 
 ## Build, test and run
@@ -45,6 +45,7 @@ dotnet test --disable-build-servers
 dotnet run --no-build --project src/Chronos.Cli -- example
 dotnet run --no-build --project src/Chronos.Cli -- route 10 20 distance
 dotnet run --no-build --project src/Chronos.Cli -- schedule
+dotnet run --no-build --project src/Chronos.Cli -- pulse-compare
 ```
 
 The example prints four locations, four routes (three available), one spacecraft, one mission, one infrastructure option and one unapplied event. No arguments also select the example; invalid commands return exit code 1. Initial test-package restore requires NuGet access. Build servers are disabled in these commands because sandboxed build-server startup stalled during development.
@@ -157,6 +158,12 @@ The Phase 7 Release build completed with 0 warnings/errors and the full suite pa
 `simulate [horizon-hours]` runs the deterministic example through dynamic events and mission deliveries. The event queue orders arrivals before same-time external events and dispatches, so completed travel is accounted before a route/ship change and same-time changes invalidate not-yet-launched proposals. Between boundaries, resource rates are integrated and in-flight cargo reserves destination storage. Dynamic events trigger a full scheduler rerun. The score is a configurable normalized weighted sum of population survival, current resource security, mission completion utility and completed-mission reliability. These weights are illustrative, not an official assignment formula. See the [Phase 8 report](docs/phase-8-event-simulation.md) for lifecycle rules, complexity and limitations.
 
 Phase 8 Release build: 0 warnings/errors; full suite: 210 passed. The CLI fixture is a correctness demonstration, not a runtime or quality benchmark.
+
+## Phase 9 — PULSE localized repair
+
+`PulseReplanner` accepts a post-event state snapshot and the previous assignment plan. Reverse indexes map route, ship, location and `(location, resource)` dependencies to affected missions. Closure expands through shared ship schedules and inventory reservations; unaffected assignments remain fixed. A bounded local scheduler prioritizes by a delay-regret proxy combining mission utility, deadline pressure, forecast stockout relative to planned arrival, population, resource criticality, strategic importance, reliability/risk and route-search completeness. The merged schedule is checked against route, ship, timing, stock and storage constraints; oversized, incomplete or invalid repairs fall back to full reoptimization. `pulse-compare` shows blind first-feasible, full improved scheduling and PULSE on one fixed event fixture.
+
+Phase 9 adds 10 deterministic tests; the full suite passes 220 tests. The CLI fixture preserves one independent assignment and repairs one affected assignment with equal utility across all three methods. Its one-run timing and managed allocation are diagnostics only, not performance evidence. See [Phase 9 report](docs/phase-9-pulse.md) for the formula, proof obligations, complexity and limitations.
 
 ## Ethical and reproducibility notes
 

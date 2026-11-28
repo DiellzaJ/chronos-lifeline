@@ -1,6 +1,6 @@
 # Chronos LIFELINE — development roadmap
 
-This roadmap covers the assignment end-to-end. Work sequentially. **Only Phase 1 is authorized by the initial Codex master prompt**. The user subsequently authorized Phases 2–8, which are now complete. No phase beyond Phase 8 is authorized. When a phase is completed, review the code/tests/commits and explicitly request the next phase.
+This roadmap covers the assignment end-to-end. Work sequentially. **Only Phase 1 is authorized by the initial Codex master prompt**. The user subsequently authorized Phases 2–9, which are now complete. No phase beyond Phase 9 is authorized. When a phase is completed, review the code/tests/commits and explicitly request the next phase.
 
 ## Phase 0 — Repository bootstrap (complete)
 - Git repository, `.gitignore`, `.editorconfig`, README, instructions, assignment copy, roadmap and Codex master prompt.
@@ -82,7 +82,7 @@ This roadmap covers the assignment end-to-end. Work sequentially. **Only Phase 1
 **Exit:** auditable construction recommendations that never exceed budget.
 
 ## Phase 8 — Event-driven simulator and evaluation
-**Status:** complete. See [event simulation report](phase-8-event-simulation.md) for deterministic queue ordering, event effects, resource/cargo lifecycle, the global-rerun baseline, scoring, telemetry, tests and limitations. Phase 9 requires a new explicit request.
+**Status:** complete. See [event simulation report](phase-8-event-simulation.md) for deterministic queue ordering, event effects, resource/cargo lifecycle, the global-rerun baseline, scoring, telemetry, tests and limitations. Phase 9 was subsequently authorized and is complete below.
 
 - Implement discrete simulation steps/event queue: wormhole collapse, piracy, route change, ship loss, demand shock, new colony, emergency mission, etc.
 - Track mission lifecycle and in-flight cargo consistently; do not double-count resources.
@@ -92,6 +92,8 @@ This roadmap covers the assignment end-to-end. Work sequentially. **Only Phase 1
 **Exit:** end-to-end CLI simulation and baseline event rerun.
 
 ## Phase 9 — PULSE algorithm and localized repair
+**Status:** complete. See [PULSE report](phase-9-pulse.md) for urgency/regret units, reverse indexes, dependency closure, local repair, hard-constraint validation, fallback budgets, baseline comparison, complexity and limitations. Phase 10 requires a new explicit request.
+
 - Define urgency and opportunity cost/regret from delaying a mission (units and baseline model must be explicit).
 - Maintain dependency indexes mapping changed routes/ships/planets/resources to affected assignments.
 - Compute invalidation closure where dependencies propagate, repair only the affected subproblem, revalidate impacted reservations and fallback to broad/full replanning when required.

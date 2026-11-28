@@ -24,6 +24,8 @@ if (args.Length > 0 && args[0] == "simulate")
     return args.Length == 1 ? SimulationDemonstration.Show(48)
         : args.Length == 2 && SimulationDemonstration.TryHorizon(args[1], out var horizon)
             ? SimulationDemonstration.Show(horizon) : Usage();
+if (args.Length > 0 && args[0] == "pulse-compare")
+    return args.Length == 1 ? PulseDemonstration.Compare() : Usage();
 
 if (args.Length > 1 || (args.Length == 1 && args[0] != "example"))
     return Usage();
@@ -127,6 +129,7 @@ static int Usage()
     Console.Error.WriteLine("       Chronos.Cli schedule [local-search-budget]");
     Console.Error.WriteLine("       Chronos.Cli infrastructure [budget-credits] [cost-quantum] [horizon-hours]");
     Console.Error.WriteLine("       Chronos.Cli simulate [horizon-hours]");
+    Console.Error.WriteLine("       Chronos.Cli pulse-compare");
     Console.Error.WriteLine("       Resources: food, water, energy, fuel, medicine, rare-minerals, construction-materials");
     Console.Error.WriteLine("Commands use built-in example galaxies.");
     return 1;

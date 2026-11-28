@@ -3,6 +3,7 @@
   <ItemGroup>
     <ProjectReference Include="..\Chronos.Core\Chronos.Core.csproj" />
     <ProjectReference Include="..\Chronos.Algorithms\Chronos.Algorithms.csproj" />
+    <ProjectReference Include="..\Chronos.Pulse\Chronos.Pulse.csproj" />
   </ItemGroup>
 
   <PropertyGroup>

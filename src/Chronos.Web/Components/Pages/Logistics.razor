@@ -2,28 +2,211 @@
 @implements IDisposable
 @inject ChronosWebService Engine
 @inject ScenarioSession Session
+
 <PageTitle>Resources & Logistics · Chronos Lifeline</PageTitle>
-<div class="page-head"><div><span class="eyebrow">PLANNING WORKBENCH / 05</span><h2>Resources & Logistics</h2><p>Run forecasts and planning algorithms explicitly. Proposals do not mutate inventories or construct facilities.</p></div></div>
-<div class="toolbar tabbar"><button class="btn @(Tab=="forecast"?"primary":"")" @onclick='()=>Tab="forecast"'>Forecasting</button><button class="btn @(Tab=="allocation"?"primary":"")" @onclick='()=>Tab="allocation"'>Resource allocation</button><button class="btn @(Tab=="schedule"?"primary":"")" @onclick='()=>Tab="schedule"'>Mission scheduling</button><button class="btn @(Tab=="infra"?"primary":"")" @onclick='()=>Tab="infra"'>Infrastructure</button></div>
-@if(Error is not null){<div class="notice error">@Error</div>}
-@if(Tab=="forecast"){
-<section class="panel"><span class="eyebrow">NO-DELIVERY FORECAST</span><h3>Resource shortage outlook</h3><div class="field-grid"><label class="field">Location<select @bind="LocationId" @bind:after="Invalidate">@foreach(var l in Session.Working.Locations){<option value="@l.Id">@l.Name · @l.Id</option>}</select></label><label class="field">Resource<select @bind="Resource" @bind:after="Invalidate">@foreach(var r in Enum.GetValues<ResourceType>()){<option value="@r">@r</option>}</select></label><label class="field">Horizon (simulation hours)<input type="number" min="0" step="any" @bind="Horizon" @bind:after="Invalidate" /></label><label class="field">Lead time (hours)<input type="number" min="0" step="any" @bind="Lead" @bind:after="Invalidate" /></label><label class="field">Buffer (hours)<input type="number" min="0" step="any" @bind="Buffer" @bind:after="Invalidate" /></label><label class="field">Safety stock (resource units)<input type="number" min="0" step="any" @bind="Safety" @bind:after="Invalidate" /></label></div><button class="btn primary" @onclick="RunForecast">Run forecast</button>@if(Forecast is { } f){<div class="metric-grid" style="margin-top:14px"><Metric Label="CURRENT STOCK" Value="@f.Inventory.Stock" Icon="◉"/><Metric Label="STORAGE CAPACITY" Value="@f.Inventory.StorageCapacity" Icon="▤"/><Metric Label="PROJECTED STOCK" Value="@f.Projection.Stock" Icon="⌁"/><Metric Label="UNMET DEMAND" Value="@f.Projection.UnmetDemand" Icon="△" Tone="amber"/></div><div class="status-rows" style="margin-top:14px"><div><span>Production / consumption</span><b>@f.EffectiveProductionPerHour / @f.EffectiveConsumptionPerHour per hour</b></div><div><span>Net change</span><b>@f.NetChangePerHour units/hour</b></div><div><span>Stockout time</span><b>@(f.TimeToStockoutHours?.ToString("0.##")??"None predicted") h</b></div><div><span>Latest dispatch</span><b>@(f.LatestDispatchHours?.ToString("0.##")??"Not provided") h</b></div><div><span>Alerts</span><b>@f.Alerts</b></div></div><div class="notice">No-delivery projection on the selected inventory snapshot; it is advisory. Model output has no intermediate sample series, so no chart is fabricated.</div>}</section>
-}else if(Tab=="allocation"){
-<section class="panel"><span class="eyebrow">MIN-COST FLOW PROPOSAL</span><h3>Resource allocation</h3><div class="field-grid"><label class="field">Resource<select @bind="Resource" @bind:after="Invalidate">@foreach(var r in Enum.GetValues<ResourceType>()){<option value="@r">@r</option>}</select></label><label class="field">Planning horizon (hours)<input type="number" min="0" step="any" @bind="Horizon" @bind:after="Invalidate" /></label></div><button class="btn primary" @onclick="RunAllocation">Run allocation proposal</button>@if(Allocation is { } a){<div class="metric-grid" style="margin-top:14px"><Metric Label="EXPORTED UNITS" Value="@a.TotalExportedUnits" Icon="↗"/><Metric Label="DEMAND SATISFIED" Value="@(a.AllDemandSatisfied?"Yes":"No")" Icon="◉" Tone="teal"/><Metric Label="TOTAL COST TICKS" Value="@a.TotalCostTicks" Icon="◈"/><Metric Label="OPTIMIZATION COMPLETE" Value="@a.OptimizationCompleted" Icon="✓"/></div><h4>Route flow proposals</h4><div class="table-wrap"><table class="data-table"><thead><tr><th>Route</th><th>Direction</th><th>Quantity</th></tr></thead><tbody>@foreach(var x in a.RouteFlows){<tr><td>@x.RouteId</td><td>@x.OriginId → @x.DestinationId</td><td>@x.Quantity</td></tr>}</tbody></table></div><h4>Receipt and shortage</h4><div class="table-wrap"><table class="data-table"><thead><tr><th>Location</th><th>Required</th><th>Received</th><th>Unmet</th><th>Resulting stock</th></tr></thead><tbody>@foreach(var x in a.Receipts){<tr><td>@x.LocationId</td><td>@x.RequiredQuantity</td><td>@x.ReceivedUnits</td><td>@x.UnmetQuantity</td><td>@x.ResultingStock</td></tr>}</tbody></table></div><div class="notice">These are allocation recommendations, not executed transfers. Fleet feasibility requires the separate mission scheduler.</div>}</section>
-}else if(Tab=="schedule"){
-<section class="panel"><span class="eyebrow">FLEET CONSTRAINTS & DEADLINES</span><h3>Mission schedule</h3><p class="subtle">Scheduling uses the current graph, spacecraft, missions, inventory reservations, and workspace scheduling options.</p><button class="btn primary" @onclick="RunSchedule">Run mission scheduler</button>@if(Schedule is { } s){var plan=s.Improved;<div class="metric-grid" style="margin-top:14px"><Metric Label="ASSIGNED" Value="@plan.Assignments.Count" Icon="✓" Tone="teal"/><Metric Label="UNSCHEDULED" Value="@plan.Unscheduled.Count" Icon="!" Tone="amber"/><Metric Label="MISSION UTILITY" Value="@plan.TotalMissionUtility.ToString("0.##")" Icon="◇"/><Metric Label="ROUTE SEARCHES" Value="@plan.Statistics.RouteSearches" Icon="⌁"/></div><h4>Assignments</h4><div class="table-wrap"><table class="data-table"><thead><tr><th>Mission</th><th>Ship</th><th>Destination</th><th>Departure / arrival (h)</th><th>Route IDs</th><th>Reliability</th></tr></thead><tbody>@foreach(var x in plan.Assignments){<tr><td>@x.Mission.Id</td><td>@x.SpacecraftId</td><td>@x.Mission.DestinationId</td><td>@x.DepartureHours / @x.ArrivalHours</td><td>@string.Join(", ",x.DeliveryLeg.RouteIds)</td><td>@x.Reliability</td></tr>}</tbody></table></div><h4>Unscheduled missions</h4><div class="table-wrap"><table class="data-table"><thead><tr><th>Mission</th><th>Reason</th></tr></thead><tbody>@foreach(var x in plan.Unscheduled){<tr><td>@x.Mission.Id</td><td>@x.Reason</td></tr>}</tbody></table></div>}</section>
-}else{
-<section class="panel"><span class="eyebrow">BUDGETED FACILITY SELECTION</span><h3>Infrastructure planner</h3><div class="field-grid"><label class="field">Construction budget (credits)<input type="number" min="0" step="any" @bind="Budget" @bind:after="Invalidate" /></label></div><button class="btn primary" @onclick="RunInfrastructure">Plan infrastructure</button>@if(Infrastructure is { } p){<div class="metric-grid" style="margin-top:14px"><Metric Label="RESERVED BUDGET" Value="@p.DynamicProgramming.ReservedBudgetCredits" Icon="◈"/><Metric Label="ACTUAL COST" Value="@p.DynamicProgramming.ActualConstructionCostCredits" Icon="⌂"/><Metric Label="BENEFIT POINTS" Value="@p.DynamicProgramming.TotalBenefitPoints.ToString("0.##")" Icon="✦" Tone="teal"/><Metric Label="EXCLUDED OPTIONS" Value="@p.Excluded.Count" Icon="⊘" Tone="amber"/></div><div class="table-wrap"><table class="data-table"><thead><tr><th>Option</th><th>Location</th><th>Cost</th><th>Benefit</th><th>Completion (h)</th></tr></thead><tbody>@foreach(var x in p.DynamicProgramming.Selections){<tr><td>@x.Option.Name</td><td>@x.Option.LocationId</td><td>@x.Option.ConstructionCost</td><td>@x.BenefitPoints</td><td>@x.CompletionHours</td></tr>}</tbody></table></div><div class="notice">Selections are planning recommendations. Facilities are not built or applied to scenario state.</div>}</section>
+<div class="page-head"><div><span class="eyebrow">PLANNING WORKBENCH / 05</span><h2>Resources & Logistics</h2><p>Run forecasts and planning algorithms explicitly. Forecasts and plans are advisory outputs; they do not modify inventories or execute deliveries.</p></div></div>
+<div class="toolbar tabbar" role="tablist" aria-label="Planning tools">
+    <button class="btn @(Tab == "forecast" ? "primary" : "")" role="tab" aria-selected="@(Tab == "forecast")" @onclick='() => SelectTab("forecast")'>Forecasting</button>
+    <button class="btn @(Tab == "allocation" ? "primary" : "")" role="tab" aria-selected="@(Tab == "allocation")" @onclick='() => SelectTab("allocation")'>Resource allocation</button>
+    <button class="btn @(Tab == "schedule" ? "primary" : "")" role="tab" aria-selected="@(Tab == "schedule")" @onclick='() => SelectTab("schedule")'>Mission scheduling</button>
+    <button class="btn @(Tab == "infra" ? "primary" : "")" role="tab" aria-selected="@(Tab == "infra")" @onclick='() => SelectTab("infra")'>Infrastructure</button>
+</div>
+<ActionFeedback State="Feedback" />
+
+@if (Tab == "forecast")
+{
+    <section class="panel"><span class="eyebrow">NO-DELIVERY FORECAST</span><h3>Resource shortage outlook</h3>
+        <div class="field-grid">
+            <label class="field">Location<select @bind="LocationId" @bind:after="LocationChanged">@foreach (var l in Session.Working.Locations) { <option value="@l.Id">@l.Name · @l.Id</option> }</select></label>
+            @if (ForecastResources.Count > 0)
+            {
+                <label class="field">Resource<select @bind="Resource" @bind:after="Invalidate"><option value="" disabled>Select resource</option>@foreach (var r in ForecastResources) { <option value="@r">@r</option> }</select></label>
+            }
+            <label class="field">Horizon (simulation hours)<input type="number" min="0" step="any" @bind="Horizon" @bind:after="Invalidate" /></label>
+            <label class="field">Lead time (hours)<input type="number" min="0" step="any" @bind="Lead" @bind:after="Invalidate" /></label>
+            <label class="field">Buffer (hours)<input type="number" min="0" step="any" @bind="Buffer" @bind:after="Invalidate" /></label>
+            <label class="field">Safety stock (resource units)<input type="number" min="0" step="any" @bind="Safety" @bind:after="Invalidate" /></label>
+        </div>
+        @if (ForecastResources.Count == 0) { <div class="empty-state">This location has no modeled resource inventories, so there is nothing to forecast.</div> }
+        <button class="btn primary" @onclick="RunForecast" disabled="@(Busy || ForecastResources.Count == 0)">@(Busy ? "Running forecast…" : "Run forecast")</button>
+        @if (Forecast is { } f)
+        {
+            <h4>Forecast completed · @LocationName(LocationId) · @f.Inventory.Type · @Horizon h</h4>
+            <div class="metric-grid"><Metric Label="CURRENT STOCK" Value="@f.Inventory.Stock" Icon="◉"/><Metric Label="PROJECTED STOCK" Value="@f.Projection.Stock" Icon="⌁"/><Metric Label="UNMET DEMAND" Value="@f.Projection.UnmetDemand" Icon="△" Tone="amber"/><Metric Label="STOCKOUT TIME" Value="@(f.TimeToStockoutHours?.ToString("0.##") is { } t ? $"{t} h" : "None")" Icon="◷" Tone="amber"/></div>
+            <div class="status-rows" style="margin-top:14px">
+                <div><span>Storage capacity</span><b>@f.Inventory.StorageCapacity units</b></div><div><span>Production / consumption</span><b>@f.EffectiveProductionPerHour / @f.EffectiveConsumptionPerHour units/hour</b></div><div><span>Net change</span><b>@f.NetChangePerHour units/hour</b></div>
+                <div><span>Projected stockout</span><b>@(f.StockoutAtHours?.ToString("0.##") is { } at ? $"hour {at}" : "None predicted")</b></div><div><span>Latest dispatch guidance</span><b>@(f.LatestDispatchHours?.ToString("0.##") is { } dispatch ? $"hour {dispatch}" : "Not provided")</b></div>
+                <div><span>Delivery deadline / slack</span><b>@(f.DeliveryDeadlineHours?.ToString("0.##") ?? "—") h / @(f.DispatchSlackHours?.ToString("0.##") ?? "—") h</b></div>
+            </div>
+            <h4>Forecast alerts</h4>
+            @if (f.Alerts == ForecastAlerts.None) { <div class="notice success">No modeled shortage or dispatch alert was raised for this horizon.</div> }
+            else { <ul class="feedback-list">@foreach (var alert in AlertMessages(f.Alerts)) { <li>@alert</li> }</ul> }
+            <div class="notice">This is a no-delivery projection and does not automatically dispatch a spacecraft. Latest dispatch guidance uses the selected lead time (@Lead h), buffer (@Buffer h), and safety stock (@Safety units); it does not prove a ship can arrive on time. The separate mission scheduler checks modeled fleet feasibility.</div>
+        }
+    </section>
 }
+else if (Tab == "allocation")
+{
+    <section class="panel"><span class="eyebrow">MIN-COST FLOW PROPOSAL</span><h3>Resource allocation</h3>
+        <div class="field-grid">
+            <label class="field">Resource<select @bind="Resource" @bind:after="Invalidate"><option value="" disabled>Select resource</option>@foreach (var r in AllocationResources) { <option value="@r">@r</option> }</select></label>
+            <label class="field">Planning horizon (hours)<input type="number" min="0" step="any" @bind="Horizon" @bind:after="Invalidate" /></label>
+        </div>
+        @if (AllocationResources.Count == 0) { <div class="empty-state">No resource inventories are modeled in this scenario, so allocation is unavailable.</div> }
+        <button class="btn primary" @onclick="RunAllocation" disabled="@(Busy || AllocationResources.Count == 0)">@(Busy ? "Running allocation…" : "Run allocation proposal")</button>
+        @if (Allocation is { } a)
+        {
+            var requested = a.Network.Demands.Sum(x => x.RequiredQuantity);
+            var unmet = a.Receipts.Sum(x => x.UnmetQuantity);
+            <h4>Allocation completed · @a.Network.Resource · @Horizon h</h4>
+            @if (AllocationOutcomeClassifier.Classify(a) == AllocationOutcome.NoModeledDemand)
+            {
+                <div class="notice warning">No modeled demand was found for @a.Network.Resource during this horizon. “All demand satisfied” is not evidence of a transfer; the allocator had no demand to serve.</div>
+            }
+            else if (AllocationOutcomeClassifier.Classify(a) == AllocationOutcome.AllDemandSatisfied) { <div class="notice success">All modeled demand was satisfied in this allocation proposal.</div> }
+            else if (AllocationOutcomeClassifier.Classify(a) == AllocationOutcome.Incomplete) { <div class="notice warning">Optimization stopped before the modeled demand was fully processed. Unmet and unoptimized amounts are shown below.</div> }
+            else { <div class="notice warning">Some modeled demand remains unmet. Review receipts and optimization status below.</div> }
+            <div class="metric-grid"><Metric Label="REQUESTED DEMAND" Value="@requested.ToString("0.##")" Icon="◇"/><Metric Label="PROPOSED SOURCE EXPORT" Value="@a.TotalExportedUnits" Icon="↗"/><Metric Label="UNMET DEMAND" Value="@unmet.ToString("0.##")" Icon="△" Tone="amber"/><Metric Label="TOTAL COST TICKS" Value="@a.TotalCostTicks" Icon="◈"/></div>
+            <div class="status-rows" style="margin-top:12px"><div><span>Optimization status</span><b>@(a.OptimizationCompleted ? "Completed" : "Incomplete; some demand may be unoptimized")</b></div><div><span>Route-flow quantity</span><b>@a.RouteFlows.Sum(x => x.Quantity).ToString("0.##") units across route traversals</b></div></div>
+            <h4>Proposed movement summary</h4>
+            @if (a.RouteFlows.Count == 0) { <div class="empty-state">No route transfers were proposed.</div> }
+            else { <ul class="feedback-list">@foreach (var line in FlowSummary(a)) { <li>@line</li> }</ul> }
+            <h4>Route flow proposals</h4><div class="table-wrap"><table class="data-table"><thead><tr><th>Route</th><th>Direction</th><th>Quantity</th></tr></thead><tbody>@foreach (var x in a.RouteFlows) { <tr><td>@x.RouteId</td><td>@LocationName(x.OriginId) → @LocationName(x.DestinationId)</td><td>@x.Quantity units</td></tr> }</tbody></table></div>
+            <h4>Destination receipts and shortage</h4><div class="table-wrap"><table class="data-table"><thead><tr><th>Location</th><th>Requested</th><th>Received</th><th>Unmet</th><th>Resulting stock</th></tr></thead><tbody>@foreach (var x in a.Receipts) { <tr><td>@LocationName(x.LocationId)</td><td>@x.RequiredQuantity</td><td>@(x.ReceivedUnits * a.Network.Policy.QuantityQuantum)</td><td>@x.UnmetQuantity</td><td>@x.ResultingStock</td></tr> }</tbody></table></div>
+            <div class="notice">This is a resource-flow proposal, not an executed transfer; current inventories are unchanged. The separate Mission Scheduler evaluates spacecraft, route, deadline, cargo, fuel, reliability and reservation constraints before proposing missions.</div>
+        }
+    </section>
+}
+else if (Tab == "schedule")
+{
+    <section class="panel"><span class="eyebrow">FLEET CONSTRAINTS & DEADLINES</span><h3>Mission schedule</h3><p class="subtle">Scheduling uses the current graph, spacecraft, missions, inventory reservations, and workspace scheduling options.</p>
+        <button class="btn primary" @onclick="RunSchedule" disabled="@Busy">@(Busy ? "Scheduling missions…" : "Run mission scheduler")</button>
+        @if (Schedule is { } s)
+        {
+            var plan = s.Improved;
+            @if (plan.Unscheduled.Count == 0) { <div class="notice success">Scheduling completed: every mission awaiting execution was assigned. Assignments are plans; deliveries have not run.</div> }
+            else { <div class="notice warning">Scheduling completed with @plan.Unscheduled.Count unscheduled mission(s). The reason shown may summarize multiple feasibility constraints.</div> }
+            <h4>Schedule completed · @Session.Working.Name · revision @Session.Revision</h4>
+            <div class="metric-grid"><Metric Label="ASSIGNED" Value="@plan.Assignments.Count" Icon="✓" Tone="teal"/><Metric Label="UNSCHEDULED" Value="@plan.Unscheduled.Count" Icon="!" Tone="amber"/><Metric Label="MISSION UTILITY" Value="@plan.TotalMissionUtility.ToString("0.##")" Icon="◇"/><Metric Label="ROUTE SEARCHES" Value="@plan.Statistics.RouteSearches" Icon="⌁"/></div>
+            <div class="table-wrap" style="margin-top:12px"><table class="data-table"><thead><tr><th>Mission</th><th>Spacecraft</th><th>Cargo</th><th>Destination</th><th>Departure → arrival (h)</th><th>Delivery routes</th><th>Reliability</th><th>Utility</th></tr></thead><tbody>@foreach (var x in plan.Assignments) { <tr><td>@x.Mission.Id</td><td>@ShipName(x.SpacecraftId)</td><td>@x.Mission.CargoAmount @x.Mission.CargoType</td><td>@LocationName(x.Mission.DestinationId)</td><td>@x.DepartureHours.ToString("0.##") → @x.ArrivalHours.ToString("0.##")</td><td>@string.Join(", ", x.DeliveryLeg.RouteIds)</td><td>@(x.Reliability.ToString("P2"))</td><td>@(((double)x.Mission.Priority + 1) * x.Mission.Importance).ToString("0.##")</td></tr> }</tbody></table></div>
+            @if (plan.Unscheduled.Count > 0)
+            {
+                <h4>Unscheduled missions</h4><div class="table-wrap"><table class="data-table"><thead><tr><th>Mission</th><th>Solver result</th><th>What it means</th></tr></thead><tbody>@foreach (var x in plan.Unscheduled) { <tr><td>@x.Mission.Id</td><td>@x.Reason</td><td>@ScheduleFailureExplanation(x.Reason)</td></tr> }</tbody></table></div>
+            }
+        }
+    </section>
+}
+else
+{
+    <section class="panel"><span class="eyebrow">BUDGETED FACILITY SELECTION</span><h3>Infrastructure planner</h3><div class="field-grid"><label class="field">Construction budget (credits)<input type="number" min="0" step="any" @bind="Budget" @bind:after="Invalidate" /></label></div><button class="btn primary" @onclick="RunInfrastructure" disabled="@Busy">@(Busy ? "Planning infrastructure…" : "Plan infrastructure")</button>
+        @if (Infrastructure is { } p)
+        {
+            var selectedIds = p.DynamicProgramming.Selections.Select(x => x.Option.Id).ToHashSet();
+            var excludedIds = p.Excluded.Select(x => x.Option.Id).ToHashSet();
+            var notSelected = Session.Working.Infrastructure.Where(x => !selectedIds.Contains(x.Id) && !excludedIds.Contains(x.Id)).OrderBy(x => x.Id).ToArray();
+            <h4>Infrastructure plan completed · budget @Budget credits</h4>
+            <div class="metric-grid"><Metric Label="RESERVED BUDGET" Value="@p.DynamicProgramming.ReservedBudgetCredits" Icon="◈"/><Metric Label="ACTUAL COST" Value="@p.DynamicProgramming.ActualConstructionCostCredits" Icon="⌂"/><Metric Label="BENEFIT POINTS" Value="@p.DynamicProgramming.TotalBenefitPoints.ToString("0.##")" Icon="✦" Tone="teal"/><Metric Label="EXCLUDED OPTIONS" Value="@p.Excluded.Count" Icon="⊘" Tone="amber"/></div>
+            <h4>Selected options</h4>@if (p.DynamicProgramming.Selections.Count == 0) { <div class="empty-state">No facility option was selected within this budget and horizon.</div> }
+            else { <div class="table-wrap"><table class="data-table"><thead><tr><th>Option</th><th>Location</th><th>Cost</th><th>Benefit points</th><th>Completion (h)</th></tr></thead><tbody>@foreach (var x in p.DynamicProgramming.Selections) { <tr><td>@x.Option.Name</td><td>@LocationName(x.Option.LocationId)</td><td>@x.Option.ConstructionCost</td><td>@x.BenefitPoints.ToString("0.##")</td><td>@x.CompletionHours</td></tr> }</tbody></table></div> }
+            <h4>Rejected by hard limits</h4>@if (p.Excluded.Count == 0) { <p class="subtle">No options were excluded for cost or completion horizon.</p> }
+            else { <ul class="feedback-list">@foreach (var x in p.Excluded) { <li>@x.Option.Name: @x.Reason</li> }</ul> }
+            <h4>Not selected by the DP plan</h4>@if (notSelected.Length == 0) { <p class="subtle">Every remaining modeled option was either selected or excluded by a hard limit.</p> }
+            else { <ul class="feedback-list">@foreach (var option in notSelected) { <li>@option.Name: feasible candidate not included in the selected set under this budget and modeled benefit objective.</li> }</ul> }
+            <div class="notice">Benefit points model weighted production changes over the remaining horizon and population, technology, and strategic effects at completion. These are recommendations; no facilities are built automatically. The displayed algorithm elapsed time is measured inside the planner.</div>
+            <div class="status-rows"><div><span>DP algorithm time</span><b>@p.DynamicProgramming.Statistics.Elapsed.TotalMilliseconds.ToString("0.###") ms</b></div><div><span>Greedy reference benefit</span><b>@p.GreedyBaseline.TotalBenefitPoints.ToString("0.##") points · comparison baseline</b></div></div>
+        }
+    </section>
+}
+
 @code {
- private string Tab="forecast"; private int LocationId=1; private ResourceType Resource=ResourceType.Food; private double Horizon=48,Lead=0,Buffer=0,Safety=0,Budget=100; private string? Error; private ResourceForecast? Forecast; private ResourceAllocationPlan? Allocation; private MissionSchedulingReport? Schedule; private InfrastructurePlanningReport? Infrastructure;
- protected override void OnInitialized()=>Session.ScenarioChanged+=ScenarioChanged;
- private void ScenarioChanged(){Invalidate(); LocationId=Session.Working.Locations.FirstOrDefault()?.Id??0; _=InvokeAsync(StateHasChanged);}
- private void Invalidate(){Forecast=null;Allocation=null;Schedule=null;Infrastructure=null;Error=null;}
- private void RunForecast(){Try(()=>{Forecast=(ResourceForecast)Engine.Forecast(Session.Working,LocationId,Resource,Horizon,Lead,Buffer,Safety);Session.RecordRun(Forecast);});}
- private void RunAllocation(){Try(()=>{Allocation=(ResourceAllocationPlan)Engine.Allocate(Session.Working,Resource,Horizon);Session.RecordRun(Allocation);});}
- private void RunSchedule(){Try(()=>{Schedule=(MissionSchedulingReport)Engine.Schedule(Session.Working);Session.RecordRun(Schedule);});}
- private void RunInfrastructure(){Try(()=>{Infrastructure=(InfrastructurePlanningReport)Engine.Infrastructure(Session.Working,Budget);Session.RecordRun(Infrastructure);});}
- private void Try(Action action){try{Error=null;action();}catch(Exception e){Error=e.Message;}}
- public void Dispose()=>Session.ScenarioChanged-=ScenarioChanged;
+    private string Tab = "forecast";
+    private int LocationId = 1;
+    private ResourceType? Resource = ResourceType.Food;
+    private double Horizon = 48, Lead, Buffer, Safety, Budget = 100;
+    private bool Busy;
+    private ResourceForecast? Forecast;
+    private ResourceAllocationPlan? Allocation;
+    private MissionSchedulingReport? Schedule;
+    private InfrastructurePlanningReport? Infrastructure;
+    private ActionFeedbackState? Feedback;
+
+    private IReadOnlyList<ResourceType> ForecastResources => ScenarioResourceChoices.ForLocation(Session.Working, LocationId);
+    private IReadOnlyList<ResourceType> AllocationResources => ScenarioResourceChoices.ForAllocation(Session.Working);
+
+    protected override void OnInitialized() { Session.ScenarioChanged += ScenarioChanged; NormalizeInputs(); }
+    private void ScenarioChanged() { ClearResults(); NormalizeInputs(); _ = InvokeAsync(StateHasChanged); }
+    private void NormalizeInputs()
+    {
+        LocationId = Session.Working.Locations.FirstOrDefault(x => x.Id == LocationId)?.Id ?? Session.Working.Locations.FirstOrDefault()?.Id ?? 0;
+        var choices = ForecastResources.Count > 0 ? ForecastResources : AllocationResources;
+        Resource = choices.Contains(Resource ?? default) ? Resource : choices.FirstOrDefault();
+    }
+    private string LocationName(int id) => Session.Working.Locations.FirstOrDefault(x => x.Id == id)?.Name ?? $"Location {id}";
+    private string ShipName(int id) => Session.Working.Spacecraft.FirstOrDefault(x => x.Id == id)?.Name ?? $"Ship {id}";
+    private void SelectTab(string tab) { Tab = tab; if (tab == "forecast" && ForecastResources.Count > 0 && !ForecastResources.Contains(Resource ?? default)) Resource = ForecastResources[0]; if (tab == "allocation" && AllocationResources.Count > 0 && !AllocationResources.Contains(Resource ?? default)) Resource = AllocationResources[0]; }
+    private void LocationChanged() { if (ForecastResources.Count > 0 && !ForecastResources.Contains(Resource ?? default)) Resource = ForecastResources[0]; Invalidate(); }
+    private void Invalidate() { ClearResults(); if (!Busy) Feedback = new(ActionFeedbackStatus.Warning, "Results cleared", "Inputs changed. Run the selected operation again to calculate results for these values.", Session.Working.Name, Session.Revision, $"Planning horizon {Horizon} simulation hours"); }
+    private void ClearResults() { Forecast = null; Allocation = null; Schedule = null; Infrastructure = null; }
+    private string Inputs(string section) => section switch { "Forecast" => $"{LocationName(LocationId)} · {Resource} · horizon {Horizon} h · lead {Lead} h · buffer {Buffer} h · safety stock {Safety}", "Allocation" => $"{Resource} · horizon {Horizon} h", "Scheduling" => $"{Session.Working.Spacecraft.Count} spacecraft · {Session.Working.Missions.Count} missions", _ => $"budget {Budget} credits · horizon {Session.Working.HorizonHours} h" };
+    private async Task RunForecast()
+    {
+        if (Busy || Resource is null || !ForecastResources.Contains(Resource.Value)) return;
+        var snapshot = Session.Working; var revision = Session.Revision; var resource = Resource.Value; var inputs = Inputs("Forecast"); Busy = true; Feedback = ActionFeedbackState.Running("Forecast", snapshot.Name, revision, inputs); await InvokeAsync(StateHasChanged);
+        try { var result = await Task.Run(() => (ResourceForecast)Engine.Forecast(snapshot, LocationId, resource, Horizon, Lead, Buffer, Safety)); Forecast = result; Session.RecordRun(result); Feedback = ActionFeedbackState.Success("Forecast", "Forecast completed successfully. The result is advisory and did not change inventory.", snapshot.Name, revision, inputs); }
+        catch (Exception e) { Forecast = null; Feedback = ActionFeedbackState.Failure("Forecast", e.Message, snapshot.Name, revision, inputs); }
+        finally { Busy = false; }
+    }
+    private async Task RunAllocation()
+    {
+        if (Busy || Resource is null || !AllocationResources.Contains(Resource.Value)) return;
+        var snapshot = Session.Working; var revision = Session.Revision; var resource = Resource.Value; var inputs = Inputs("Allocation"); Busy = true; Feedback = ActionFeedbackState.Running("Resource allocation", snapshot.Name, revision, inputs); await InvokeAsync(StateHasChanged);
+        try
+        {
+            var result = await Task.Run(() => (ResourceAllocationPlan)Engine.Allocate(snapshot, resource, Horizon)); Allocation = result; Session.RecordRun(result);
+            Feedback = result.Network.Demands.Count == 0
+                ? new(ActionFeedbackStatus.Warning, "Resource allocation", $"No modeled {resource} demand was found; no allocation need was served.", snapshot.Name, revision, inputs, CompletedAt: DateTimeOffset.UtcNow)
+                : ActionFeedbackState.Success("Resource allocation", result.Receipts.Sum(x => x.UnmetQuantity) <= 0 ? "Allocation proposal completed; all modeled demand was covered." : "Allocation proposal completed with unmet demand. Review receipts.", snapshot.Name, revision, inputs);
+        }
+        catch (Exception e) { Allocation = null; Feedback = ActionFeedbackState.Failure("Resource allocation", e.Message, snapshot.Name, revision, inputs); }
+        finally { Busy = false; }
+    }
+    private async Task RunSchedule()
+    {
+        if (Busy) return; var snapshot = Session.Working; var revision = Session.Revision; var inputs = Inputs("Scheduling"); Busy = true; Feedback = ActionFeedbackState.Running("Mission scheduling", snapshot.Name, revision, inputs); await InvokeAsync(StateHasChanged);
+        try { var result = await Task.Run(() => (MissionSchedulingReport)Engine.Schedule(snapshot)); Schedule = result; Session.RecordRun(result); Feedback = result.Improved.Unscheduled.Count == 0 ? ActionFeedbackState.Success("Mission scheduling", "Scheduling completed: every awaiting mission received an assignment. Delivery was not executed.", snapshot.Name, revision, inputs, result.Improved.Statistics.Elapsed) : new(ActionFeedbackStatus.Warning, "Mission scheduling", $"Scheduling completed with {result.Improved.Unscheduled.Count} unscheduled mission(s). See the solver reason and its limits below.", snapshot.Name, revision, inputs, result.Improved.Statistics.Elapsed, DateTimeOffset.UtcNow); }
+        catch (Exception e) { Schedule = null; Feedback = ActionFeedbackState.Failure("Mission scheduling", e.Message, snapshot.Name, revision, inputs); }
+        finally { Busy = false; }
+    }
+    private async Task RunInfrastructure()
+    {
+        if (Busy) return; var snapshot = Session.Working; var revision = Session.Revision; var inputs = Inputs("Infrastructure planning"); Busy = true; Feedback = ActionFeedbackState.Running("Infrastructure planning", snapshot.Name, revision, inputs); await InvokeAsync(StateHasChanged);
+        try { var result = await Task.Run(() => (InfrastructurePlanningReport)Engine.Infrastructure(snapshot, Budget)); Infrastructure = result; Session.RecordRun(result); Feedback = ActionFeedbackState.Success("Infrastructure planning", "Infrastructure plan completed. Selected facilities remain recommendations and were not constructed.", snapshot.Name, revision, inputs, result.DynamicProgramming.Statistics.Elapsed); }
+        catch (Exception e) { Infrastructure = null; Feedback = ActionFeedbackState.Failure("Infrastructure planning", e.Message, snapshot.Name, revision, inputs); }
+        finally { Busy = false; }
+    }
+    private IEnumerable<string> AlertMessages(ForecastAlerts alerts)
+    {
+        if (alerts.HasFlag(ForecastAlerts.ResourceUnavailable)) yield return "This inventory is unavailable, so it cannot supply or receive resources.";
+        if (alerts.HasFlag(ForecastAlerts.ShortageNow)) yield return "Demand exceeds available stock now.";
+        if (alerts.HasFlag(ForecastAlerts.SafetyStockAlreadyLow)) yield return "Current stock is at or below the configured safety-stock threshold.";
+        if (alerts.HasFlag(ForecastAlerts.StockoutWithinHorizon)) yield return "The projection reaches zero stock within the selected horizon.";
+        if (alerts.HasFlag(ForecastAlerts.SafetyThresholdWithinHorizon)) yield return "The projection reaches the safety-stock threshold within the horizon.";
+        if (alerts.HasFlag(ForecastAlerts.DispatchDueNow)) yield return "The latest modeled dispatch time is now or earlier.";
+        if (alerts.HasFlag(ForecastAlerts.DispatchDueWithinHorizon)) yield return "The latest modeled dispatch time falls within the selected horizon.";
+    }
+    private IEnumerable<string> FlowSummary(ResourceAllocationPlan plan)
+    {
+        foreach (var supply in plan.Exports.Where(x => x.Quantity > 0)) yield return $"{LocationName(supply.LocationId)} proposes exporting {supply.Quantity:0.##} {plan.Network.Resource} units.";
+        var locations = plan.RouteFlows.SelectMany(x => new[] { x.OriginId, x.DestinationId }).Distinct().Order();
+        foreach (var id in locations)
+        {
+            var incoming = plan.RouteFlows.Where(x => x.DestinationId == id).Sum(x => x.Quantity);
+            var outgoing = plan.RouteFlows.Where(x => x.OriginId == id).Sum(x => x.Quantity);
+            if (incoming <= 0 || outgoing <= 0) continue;
+            yield return $"{LocationName(id)} receives {incoming:0.##} route-flow units and forwards {outgoing:0.##}; net flow retained here is {Math.Max(0, incoming - outgoing):0.##} units.";
+        }
+        foreach (var receipt in plan.Receipts.Where(x => x.ReceivedUnits > 0)) yield return $"{LocationName(receipt.LocationId)} receives {receipt.ReceivedUnits * plan.Network.Policy.QuantityQuantum:0.##} units against {receipt.RequiredQuantity:0.##} requested.";
+    }
+    private static string ScheduleFailureExplanation(MissionScheduleFailure reason) => Chronos.Web.Services.ScheduleFailureExplanation.Describe(reason);
+    public void Dispose() => Session.ScenarioChanged -= ScenarioChanged;
 }

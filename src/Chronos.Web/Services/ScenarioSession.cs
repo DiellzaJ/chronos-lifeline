@@ -18,6 +18,9 @@ public sealed class ScenarioSession
     public long Revision => Workspace.Revision;
     public bool IsDirty => Workspace.IsDirty;
     public object? LastRun => Workspace.LastRunResult;
+    public bool RouteLabUsesAStar { get; private set; }
+
+    public void SetRouteLabAlgorithm(bool useAStar) => RouteLabUsesAStar = useAStar;
 
     public void LoadExample(string key)
     {

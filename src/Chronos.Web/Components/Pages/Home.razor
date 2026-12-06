@@ -3,6 +3,7 @@
 @inject IJSRuntime JS
 <PageTitle>Overview · Chronos Lifeline</PageTitle>
 <div class="page-head"><div><span class="eyebrow">SYSTEM OVERVIEW / 01</span><h2>Command overview</h2><p>Monitor your scenario, inspect the network, and run the project's algorithms on demand.</p></div><div class="select-wrap"><label for="scenario-select">ACTIVE SCENARIO</label><select id="scenario-select" value="@Session.ExampleKey" @onchange="Load"><option value="route-blocked">Route blocked</option><option value="food-shortage">Food shortage</option><option value="insufficient-ship-cargo">Insufficient ship cargo</option><option value="emergency-mission">Emergency mission</option></select></div></div>
+<ActionFeedback State="Feedback" />
 <section class="metric-grid">
  <Metric Label="LOCATIONS" Value="@S.LocationCount" Icon="◎" />
  <Metric Label="DIRECTED ROUTES" Value="@S.RouteCount" Icon="⌁" />
@@ -18,5 +19,6 @@
 <section class="intro-strip"><span class="intro-icon">✦</span><div><b>An algorithmic control room for a changing galaxy</b><p>Chronos LIFELINE models a directed multigraph and combines route search, resource forecasting and allocation, mission scheduling, infrastructure planning, event simulation, and PULSE plan repair. Outputs are proposals or computed results according to each algorithm's contract.</p></div></section>
 @code {
  private ScenarioSnapshot S => Session.Working;
- private async Task Load(ChangeEventArgs e) { if (e.Value is not string key)return;if(Session.IsDirty&&!await JS.InvokeAsync<bool>("confirm","Switching examples discards this working scenario. Continue?"))return;Session.LoadExample(key); }
+ private ActionFeedbackState? Feedback;
+ private async Task Load(ChangeEventArgs e) { if (e.Value is not string key)return;if(Session.IsDirty&&!await JS.InvokeAsync<bool>("confirm","Switching examples discards this working scenario. Continue?")){Feedback=new(ActionFeedbackStatus.Warning,"Scenario unchanged","Example switch cancelled; the current working scenario remains loaded.",Session.Working.Name,Session.Revision);return;}Session.LoadExample(key);Feedback=ActionFeedbackState.Success("Load example",$"Loaded the {Session.Working.Name} scenario as a clean baseline and working copy.",Session.Working.Name,Session.Revision,$"example {key}"); }
 }

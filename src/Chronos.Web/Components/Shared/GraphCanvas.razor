@@ -1,6 +1,6 @@
 @implements IAsyncDisposable
 @inject IJSRuntime JS
-<div class="graph-wrap"><div @ref="_host" class="graph-canvas" aria-label="Interactive directed galaxy graph"></div><div class="graph-controls"><button class="btn" @onclick="Fit">Fit</button><button class="btn" @onclick="Reset">Reset view</button><button class="btn" @onclick="ToggleLabels">Labels: @(Labels?"On":"Off")</button><input aria-label="Find location" placeholder="Find location…" @bind="Search" @bind:event="oninput" /></div><div class="graph-legend"><span><i class="leg-node"></i> Location</span><span><i class="leg-route"></i> Active route</span><span><i class="leg-blocked"></i> Blocked</span><span><i class="leg-path"></i> Selected path</span></div></div>
+<div class="graph-wrap"><div @ref="_host" class="graph-canvas" aria-label="Interactive directed galaxy graph"></div><div class="graph-controls"><button class="btn" @onclick="Fit" title="Fit the current graph in view">Fit</button><button class="btn" @onclick="Reset" title="Reset zoom and center the current graph">Reset view</button><button class="btn" aria-pressed="@Labels" @onclick="ToggleLabels">Labels: @(Labels?"On":"Off")</button><input aria-label="Find location" placeholder="Find location…" @bind="Search" @bind:event="oninput" @bind:after="SearchChanged" /></div><div class="graph-legend"><span><i class="leg-node"></i> Location</span><span><i class="leg-route"></i> Active route</span><span><i class="leg-blocked"></i> Blocked</span><span><i class="leg-path"></i> Computed / selected path</span><span>Route labels: ID · distance units</span></div><div class="graph-action-status" role="status" aria-live="polite">@GraphStatus</div></div>
 @if (Projection?.IsTruncated == true) { <div class="notice">Showing @Projection.Nodes.Count of @Projection.TotalLocations locations and @Projection.Edges.Count of @Projection.TotalRoutes routes in the renderer. Routing algorithms still use the complete graph.</div> }
 @code {
  [Parameter, EditorRequired] public ScenarioSnapshot Scenario { get; set; } = default!;
@@ -8,7 +8,7 @@
  [Parameter] public EventCallback<int> OnLocationSelected { get; set; }
  [Parameter] public EventCallback<int> OnRouteSelected { get; set; }
  [Parameter] public bool ShowBlocked { get; set; } = true;
- private string Search="";
+ private string Search=""; private string? GraphFeedback;
  private ElementReference _host; private IJSObjectReference? _module; private DotNetObjectReference<GraphCanvas>? _self; private bool _ready; private ScenarioSnapshot? _renderedScenario; private string _pathKey=""; private GalaxyGraphViewModel? Projection; private bool Labels=true;
  protected override void OnParametersSet() => Projection = GalaxyGraphProjection.Create(Scenario);
  protected override async Task OnAfterRenderAsync(bool firstRender) {
@@ -19,8 +19,12 @@
   if (_ready) await _module!.InvokeVoidAsync("labels", _host, Labels);
  }
  private Task Update() { Projection=GalaxyGraphProjection.Create(Scenario); return _module!.InvokeVoidAsync("update", _host, Projection.Nodes.Select(x => new { id=x.Id.ToString(), label=x.Label, kind=x.Kind, population=x.Population, technology=x.Technology, defense=x.Defense, importance=x.Importance }), Projection.Edges.Select(x => new { id=x.Id.ToString(), source=x.Source.ToString(), target=x.Target.ToString(), available=x.Available, distance=x.Distance, time=x.TimeHours, fuel=x.Fuel, risk=x.Risk, reliability=x.Reliability, capacity=x.Capacity, wormhole=x.Wormhole }), HighlightedRoutes.Select(x => x.ToString()).ToArray()).AsTask(); }
- private Task Fit() => _module!.InvokeVoidAsync("fit", _host).AsTask(); private Task Reset() => _module!.InvokeVoidAsync("reset", _host).AsTask(); private void ToggleLabels()=>Labels=!Labels;
- [JSInvokable] public Task SelectLocation(int id) => OnLocationSelected.InvokeAsync(id);
- [JSInvokable] public Task SelectRoute(int id) => OnRouteSelected.InvokeAsync(id);
+ private string GraphStatus => GraphFeedback ?? (string.IsNullOrWhiteSpace(Search) ? (ShowBlocked ? "Showing active and blocked routes." : "Filter hides blocked routes; graph data is unchanged.") : $"Search matches {Projection?.Nodes.Count(n => n.Label.Contains(Search, StringComparison.OrdinalIgnoreCase)) ?? 0} displayed locations; graph data is unchanged.");
+ private async Task Fit() { await _module!.InvokeVoidAsync("fit", _host); GraphFeedback = "Graph fitted to the current view."; }
+ private async Task Reset() { await _module!.InvokeVoidAsync("reset", _host); GraphFeedback = "Graph zoom and center reset."; }
+ private void ToggleLabels() { Labels = !Labels; GraphFeedback = Labels ? "Location names and route labels are visible." : "Location names and route labels are hidden. Graph data is unchanged."; }
+ private void SearchChanged() { GraphFeedback = string.IsNullOrWhiteSpace(Search) ? "Location search cleared." : $"Location search updated; {Projection?.Nodes.Count(n => n.Label.Contains(Search, StringComparison.OrdinalIgnoreCase)) ?? 0} displayed locations match."; }
+ [JSInvokable] public async Task SelectLocation(int id) { GraphFeedback = $"Selected location {id}. Inspector updated."; await OnLocationSelected.InvokeAsync(id); await InvokeAsync(StateHasChanged); }
+ [JSInvokable] public async Task SelectRoute(int id) { GraphFeedback = $"Selected route {id}. Inspector updated."; await OnRouteSelected.InvokeAsync(id); await InvokeAsync(StateHasChanged); }
  public async ValueTask DisposeAsync() { _self?.Dispose(); if (_module is not null) { try { await _module.InvokeVoidAsync("dispose", _host); await _module.DisposeAsync(); } catch (JSDisconnectedException) { } } }
 }

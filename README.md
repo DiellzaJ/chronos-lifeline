@@ -2,7 +2,7 @@
 
 **Predictive Galactic Survival Engine** — a C#/.NET implementation of the university assignment **Chronos Nexus: Autonomous Interstellar Civilization Optimization**.
 
-This repository contains a completed eleven-phase undergraduate **Design and Analysis of Algorithms** project. It provides reproducible algorithmic methods for a dynamic interstellar civilization, with explicit constraints, complexity, evaluation evidence and limitations.
+This repository contains a completed twelve-phase undergraduate **Design and Analysis of Algorithms** project, including a web presentation layer over the algorithmic engine. It provides reproducible methods for a dynamic interstellar civilization, with explicit constraints, complexity, evaluation evidence and limitations.
 
 ## Algorithmic contribution
 
@@ -19,7 +19,7 @@ This repository contains a completed eleven-phase undergraduate **Design and Ana
 
 ## Technology
 
-C# with **.NET 10 LTS**, console-first solution and separated core/algorithm/PULSE/evaluation/CLI/test projects. No ASP.NET, database or GUI is needed for the algorithmic requirements.
+C# with **.NET 10 LTS**, separated core/algorithm/PULSE/evaluation/CLI/web/test projects. `Chronos.Web` is an optional local Blazor presentation experience; the CLI and algorithm libraries remain usable independently.
 
 ## Project state
 
@@ -35,6 +35,7 @@ C# with **.NET 10 LTS**, console-first solution and separated core/algorithm/PUL
 - **Phase 9:** implemented — PULSE dependency indexes, regret-ranked local repair, merged-plan validation and global fallback. See [Phase 9 report](docs/phase-9-pulse.md).
 - **Phase 10:** implemented — deterministic assignment-tier generators, repeated routing/scheduling/PULSE comparisons, adversarial A* tie case, adaptive recommendations and versioned route-query JSON. See [Phase 10 evaluation](docs/phase-10-evaluation.md).
 - **Phase 11:** implemented — validated interactive scenario workspace, full scenario JSON v1, real algorithm execution on edited snapshots, baseline comparisons and a separate PULSE repair preview. See [Phase 11 report](docs/phase-11-interactive-scenarios.md).
+- **Phase 12:** implemented — Interactive Server Blazor UI with scoped scenario sessions, Cytoscape galaxy explorer, route lab, validated scenario editing and JSON, logistics planners, simulation checkpoint chart, separate PULSE lab, and professor demo guide. See [Phase 12 report](docs/phase-12-web-visualization.md).
 - Route planning was measured on generated inputs through 100,000 locations and 1,000,000 routes. This does not establish large-scale mission scheduling, whole-simulation or peak-memory performance.
 
 ## Build, test and run
@@ -58,6 +59,7 @@ dotnet run --no-build --project src/Chronos.Cli -- interactive
 dotnet run --no-build --project src/Chronos.Cli -- scenario-validate testdata/scenarios/route-blocked.json
 dotnet run --no-build --project src/Chronos.Cli -- scenario-run testdata/scenarios/food-shortage.json --mode simulate
 dotnet run --no-build --project src/Chronos.Cli -- pulse-preview testdata/scenarios/route-blocked.json 1
+dotnet run -c Release --project src/Chronos.Web --no-launch-profile --urls http://localhost:5080
 ```
 
 The example prints four locations, four routes (three available), one spacecraft, one mission, one infrastructure option and one unapplied event. No arguments also select the example; invalid commands return exit code 1. Initial test-package restore requires NuGet access. Build servers are disabled in these commands because sandboxed build-server startup stalled during development.
@@ -241,3 +243,7 @@ The current JSON protocol supports route queries over graph/resource/ship/missio
 ## Ethical and reproducibility notes
 
 Keep actual source authorship and commit history transparent. Do not fabricate commits, experiments or benchmark figures. Implement the core algorithms in this project instead of delegating their solution to an optimization library. Follow your university's academic integrity requirements.
+
+## Phase 12 — local web experience
+
+Run `dotnet run -c Release --project src/Chronos.Web --no-launch-profile --urls http://localhost:5080` from the repository root, then open `http://localhost:5080`. The Blazor UI runs against a per-circuit scenario workspace; Cytoscape.js and Chart.js are included locally. Start with Demo Guide for the deterministic presentation sequence and Reset Demo to reload the route example. See [Phase 12 documentation](docs/phase-12-web-visualization.md) for features, limitations, verification and the route-block demonstration.

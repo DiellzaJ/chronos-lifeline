@@ -3,6 +3,7 @@ using Chronos.Core.Domain;
 using Chronos.Evaluation.Scenarios;
 using Chronos.Core.Graph;
 using Chronos.Web.Services;
+using Chronos.Pulse;
 
 namespace Chronos.Tests;
 
@@ -55,5 +56,44 @@ public sealed class Phase12WebTests
         Assert.True(result.IsReachable);
         Assert.Equal(5, result.TotalCost);
         Assert.Equal(new[] { 10, 11 }, result.RouteIds);
+    }
+
+    [Fact]
+    public void WebAdapterReexecutesAgainstWorkingSnapshotForBaselineComparison()
+    {
+        var session = new ScenarioSession();
+        var service = new ChronosWebService(session);
+        var old = session.Working.GetRoute(10);
+        var edit = session.Workspace.UpdateRoute(new Route(old.Id, old.OriginId, old.DestinationId,
+            old.Metrics.WithAvailability(false), old.IsWormhole));
+        Assert.True(edit.Succeeded);
+        var baseline = service.Route(session.Baseline, 1, 3, RouteMetric.Distance);
+        var working = service.Route(session.Working, 1, 3, RouteMetric.Distance);
+        Assert.Equal(5, baseline.TotalCost);
+        Assert.Equal(8, working.TotalCost);
+        Assert.Equal(new[] { 12 }, working.RouteIds);
+    }
+
+    [Fact]
+    public void ScenarioJsonWebAdapterRoundTripsCompleteExample()
+    {
+        var service = new ChronosWebService(new ScenarioSession());
+        var source = ScenarioExamples.CreateAll()["emergency-mission"];
+        var serialized = service.SerializeScenario(source);
+        var loaded = service.ParseScenario(serialized);
+        Assert.Equal(source.Name, loaded.Name);
+        Assert.Equal(source.Events.Count, loaded.Events.Count);
+        Assert.Equal(source.Missions.Count, loaded.Missions.Count);
+        Assert.Equal(serialized, service.SerializeScenario(loaded));
+    }
+
+    [Fact]
+    public void PulseWebAdapterReturnsIndependentPreviewDiagnostics()
+    {
+        var service = new ChronosWebService(new ScenarioSession());
+        var scenario = ScenarioExamples.CreateAll()["route-blocked"];
+        var preview = service.Pulse(scenario, scenario.Events.Single().Id);
+        Assert.IsType<PulseRepairResult>(preview);
+        Assert.True(preview.Diagnostics.Elapsed >= TimeSpan.Zero);
     }
 }

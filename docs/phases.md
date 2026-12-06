@@ -1,6 +1,6 @@
 # Chronos LIFELINE — development roadmap
 
-This roadmap covers the assignment end-to-end. Work sequentially. Phase 1 was authorized by the initial Codex master prompt; the user subsequently authorized Phases 2–10 and later Phase 11. All eleven implementation phases are now complete. No phase beyond Phase 11 is authorized by this roadmap.
+This roadmap covers the assignment end-to-end. Work sequentially. Phases 1–11 are complete. Phase 12 was explicitly authorized as a visualization/presentation layer over the existing algorithms; it adds no new optimization algorithm.
 
 ## Phase 0 — Repository bootstrap (complete)
 - Git repository, `.gitignore`, `.editorconfig`, README, instructions, assignment copy, roadmap and Codex master prompt.
@@ -120,6 +120,16 @@ This roadmap covers the assignment end-to-end. Work sequentially. Phase 1 was au
 - Compare baseline and working inputs/results. Expose PULSE through a separate post-event preview, not through simulator integration.
 - Add deterministic examples, tests and documentation for editing, imports, event payloads and result boundaries.
 **Exit:** custom scenarios load, validate, edit, export and execute through existing algorithms; automated tests and the Release build pass.
+
+## Phase 12 — Web visualization and presentation interface
+**Status:** complete. See [Phase 12 web report](phase-12-web-visualization.md) for the Blazor architecture, screen behavior, session state, browser-rendering limits, verification and presentation walkthrough.
+
+- Add an ASP.NET Core Blazor Web App on .NET 10 with Interactive Server rendering and a scoped scenario workspace per circuit.
+- Visualize the directed multigraph with Cytoscape.js while preserving stable route IDs and bounding browser-rendered data.
+- Expose existing routing, scenario editing/JSON, forecasting, allocation, scheduling, infrastructure, simulation and separate PULSE preview through thin UI orchestration.
+- Show only actual result values and checkpoint charts; do not reinterpret one-off execution times as benchmarks.
+- Add web-layer tests, a deterministic demo guide and local running instructions.
+**Exit:** the web application builds and launches, screens call existing algorithms, automated tests pass, and documentation states the limits of the browser renderer and algorithm models.
 
 ## Commit discipline
 - Commit changes as logically completed, tested increments; avoid a single giant commit.

@@ -1,5 +1,14 @@
 # Design decisions and open questions
 
+## Phase 12 — web presentation layer
+
+- `Chronos.Web` is a .NET 10 Blazor Web App using Interactive Server rendering. Mutable scenario state is registered scoped: a `ScenarioSession` owns one Phase 11 `ScenarioWorkspace` per Blazor circuit. No process-wide mutable scenario state, database, or authentication layer is added for this local academic demo.
+- `ChronosWebService` is an orchestration adapter only. Routing, forecasting, allocation, scheduling, infrastructure, simulation, PULSE, and full scenario JSON are delegated to Phase 11's `ScenarioExecutionService` / `ScenarioJson`; UI code does not reimplement these algorithms.
+- The browser graph is Cytoscape.js with stable numeric IDs stringified only for Cytoscape's element keys. The renderer projects at most 300 ID-sorted locations and 1,500 routes; it reports truncation and never changes the full graph used by algorithms. A stable ID-ordered circular seed layout prevents collinear fixture coordinates and avoids fresh random map positions.
+- Chart.js is used only for actual simulation checkpoint assigned/unscheduled mission counts. Forecast results expose a single no-delivery endpoint projection, not a sampled series; the UI therefore shows scalar results instead of inventing a forecast chart. No extra chart is drawn for results without time series data.
+- Scenario UI separates immediate route edits from scheduled route events. Full JSON v1 remains delegated to `ScenarioJson`. Baseline/working route comparison calls the same Dijkstra objective separately on both snapshots; runtimes remain one-call diagnostics.
+- PULSE Lab calls `ScenarioExecutionService.PulsePreview` and explicitly presents it as a static repair preview. Its initial-snapshot schedule view is not mislabeled as the exact pre-trigger plan when earlier events exist; the preview internally builds its own event-time plan. SimulationEngine remains unchanged and does not invoke PULSE.
+
 ## Adopted decisions (initial)
 
 - Primary language/runtime: **C# / .NET 10 (LTS)**.

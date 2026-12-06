@@ -1,0 +1,59 @@
+using Chronos.Algorithms.Routing;
+using Chronos.Core.Domain;
+using Chronos.Evaluation.Scenarios;
+using Chronos.Core.Graph;
+using Chronos.Web.Services;
+
+namespace Chronos.Tests;
+
+public sealed class Phase12WebTests
+{
+    [Fact]
+    public void BrowserSessionsOwnIndependentScenarioWorkspaces()
+    {
+        var first = new ScenarioSession();
+        var second = new ScenarioSession();
+        var route = first.Working.GetRoute(10);
+
+        var changed = first.Workspace.UpdateRoute(new Route(route.Id, route.OriginId, route.DestinationId,
+            route.Metrics.WithAvailability(false), route.IsWormhole));
+
+        Assert.True(changed.Succeeded);
+        Assert.False(first.Working.GetRoute(10).Metrics.IsAvailable);
+        Assert.True(first.Baseline.GetRoute(10).Metrics.IsAvailable);
+        Assert.True(second.Working.GetRoute(10).Metrics.IsAvailable);
+    }
+
+    [Fact]
+    public void GraphProjectionPreservesDirectedParallelRouteIdsAndBoundsLargeViews()
+    {
+        var graphData = new GalaxyGraph();
+        graphData.AddLocation(new Location(1,"A",LocationKind.Planet,new(0,0,0),10,1,0,1,Array.Empty<ResourceInventory>()));
+        graphData.AddLocation(new Location(2,"B",LocationKind.Colony,new(1,0,0),5,1,0,1,Array.Empty<ResourceInventory>()));
+        graphData.AddRoute(new Route(10,1,2,new(1,1,1,0,5,.9,false)));
+        graphData.AddRoute(new Route(11,1,2,new(2,1,1,0,5,.9)));
+        graphData.AddRoute(new Route(12,2,1,new(3,1,1,0,5,.9)));
+        var snapshot=new ScenarioSnapshot("parallel",1,graphData,Array.Empty<Spacecraft>(),Array.Empty<Mission>(),Array.Empty<Infrastructure>(),Array.Empty<DynamicEvent>(),24);
+        var graph = GalaxyGraphProjection.Create(snapshot, nodeLimit: 2, edgeLimit: 2);
+
+        Assert.Equal(2, graph.Nodes.Count);
+        Assert.Equal(2, graph.Edges.Count);
+        Assert.True(graph.IsTruncated);
+        Assert.All(graph.Edges, x => Assert.Equal(1, x.Source));
+        Assert.Equal(10, graph.Edges[0].Id);
+        Assert.Equal(11, graph.Edges[1].Id);
+        Assert.False(graph.Edges[0].Available);
+    }
+
+    [Fact]
+    public void WebRoutingAdapterReturnsExistingAlgorithmResult()
+    {
+        var session = new ScenarioSession();
+        var service = new ChronosWebService(session);
+        var result = service.Route(session.Working, 1, 3, RouteMetric.Distance);
+
+        Assert.True(result.IsReachable);
+        Assert.Equal(5, result.TotalCost);
+        Assert.Equal(new[] { 10, 11 }, result.RouteIds);
+    }
+}

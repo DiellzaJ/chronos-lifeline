@@ -1,6 +1,7 @@
 @implements IAsyncDisposable
 @inject IJSRuntime JS
 <div class="graph-wrap"><div @ref="_host" class="graph-canvas" aria-label="Interactive directed galaxy graph"></div><div class="graph-controls"><button class="btn" @onclick="Fit">Fit</button><button class="btn" @onclick="Reset">Reset view</button><input aria-label="Find location" placeholder="Find location…" @bind="Search" @bind:event="oninput" /></div><div class="graph-legend"><span><i class="leg-node"></i> Location</span><span><i class="leg-route"></i> Active route</span><span><i class="leg-blocked"></i> Blocked</span><span><i class="leg-path"></i> Selected path</span></div></div>
+@if (Projection?.IsTruncated == true) { <div class="notice">Showing @Projection.Nodes.Count of @Projection.TotalLocations locations and @Projection.Edges.Count of @Projection.TotalRoutes routes in the renderer. Routing algorithms still use the complete graph.</div> }
 @code {
  [Parameter, EditorRequired] public ScenarioSnapshot Scenario { get; set; } = default!;
  [Parameter] public IReadOnlyCollection<int> HighlightedRoutes { get; set; } = Array.Empty<int>();
@@ -8,14 +9,14 @@
  [Parameter] public EventCallback<int> OnRouteSelected { get; set; }
  [Parameter] public bool ShowBlocked { get; set; } = true;
  private string Search="";
- private ElementReference _host; private IJSObjectReference? _module; private DotNetObjectReference<GraphCanvas>? _self; private bool _ready; private long _revision = -1; private string _pathKey="";
+ private ElementReference _host; private IJSObjectReference? _module; private DotNetObjectReference<GraphCanvas>? _self; private bool _ready; private long _revision = -1; private string _pathKey=""; private GalaxyGraphViewModel? Projection;
  protected override async Task OnAfterRenderAsync(bool firstRender) {
   if (firstRender) { _module = await JS.InvokeAsync<IJSObjectReference>("import", "./graph.js"); _self = DotNetObjectReference.Create(this); await _module.InvokeVoidAsync("create", _host, _self); _ready = true; }
   var paths=string.Join(',',HighlightedRoutes);
   if (_ready && (_revision != Scenario.GraphRevision || _pathKey != paths)) { _revision = Scenario.GraphRevision; _pathKey=paths; await Update(); }
   if (_ready) await _module!.InvokeVoidAsync("filter", _host, Search, ShowBlocked);
  }
- private Task Update() => _module!.InvokeVoidAsync("update", _host, Scenario.Locations.Select(x => new { id=x.Id.ToString(), label=x.Name, kind=x.Kind.ToString(), population=x.Population, technology=x.TechnologyLevel, defense=x.DefenseLevel, importance=x.StrategicImportance }), Scenario.Routes.Select(x => new { id=x.Id.ToString(), source=x.OriginId.ToString(), target=x.DestinationId.ToString(), available=x.Metrics.IsAvailable, distance=x.Metrics.Distance, time=x.Metrics.TravelTimeHours, fuel=x.Metrics.FuelConsumption, risk=x.Metrics.Risk, reliability=x.Metrics.Reliability, capacity=x.Metrics.MaximumCapacity, wormhole=x.IsWormhole }), HighlightedRoutes.Select(x => x.ToString()).ToArray()).AsTask();
+ private Task Update() { Projection=GalaxyGraphProjection.Create(Scenario); return _module!.InvokeVoidAsync("update", _host, Projection.Nodes.Select(x => new { id=x.Id.ToString(), label=x.Label, kind=x.Kind, population=x.Population, technology=x.Technology, defense=x.Defense, importance=x.Importance }), Projection.Edges.Select(x => new { id=x.Id.ToString(), source=x.Source.ToString(), target=x.Target.ToString(), available=x.Available, distance=x.Distance, time=x.TimeHours, fuel=x.Fuel, risk=x.Risk, reliability=x.Reliability, capacity=x.Capacity, wormhole=x.Wormhole }), HighlightedRoutes.Select(x => x.ToString()).ToArray()).AsTask(); }
  private Task Fit() => _module!.InvokeVoidAsync("fit", _host).AsTask(); private Task Reset() => _module!.InvokeVoidAsync("reset", _host).AsTask();
  [JSInvokable] public Task SelectLocation(int id) => OnLocationSelected.InvokeAsync(id);
  [JSInvokable] public Task SelectRoute(int id) => OnRouteSelected.InvokeAsync(id);

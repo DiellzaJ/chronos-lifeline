@@ -13,33 +13,35 @@ Scope: Phase 12 web application behavior and defects A–G in the QA request. No
 | D | Logistics and Simulation could display results from old inputs or snapshots. | Logistics input changes clear derived plans and scenario changes clear every cached plan. Simulation results clear on scenario changes. |
 | E | JSON import replaced only the working snapshot, leaving an unrelated baseline and unsafe ID comparisons. | Import creates a new clean workspace with the imported scenario as both baseline and working snapshot. The user is told that both snapshots will be replaced. Comparisons offer only common location IDs and validate endpoints before querying. |
 | F | PULSE kept a preview while the selected trigger event changed. | Trigger selection clears initial and preview outputs. Scenario changes also clear outputs and select a valid current event. |
-| G | Active edges relied on the generic style while blocked edges had a special style. | Available edges now have an explicit teal solid style; blocked edges remain red and dashed. The graph projection carries the actual boolean availability value. |
+| G | Cytoscape did not consistently apply the availability data selectors, so an edge shown as active in the inspector could render in the blocked style. | The graph now assigns explicit `active` / `blocked` classes from each edge's availability during projection updates. A fresh browser load visually confirmed active routes render teal and solid. |
+| H | Scenario Studio defaulted the new route-change event ID to an existing ID, so the first Schedule click could fail validation. | The editor now selects the first unused positive event ID. The browser showed ID 2 with event 1 present; scheduling succeeded and advanced the next default to 3. |
 
 ## Automated verification
 
 - Added a regression test that confirms two snapshots can share `GraphRevision` while the projection reflects the changed route availability.
 - Added a regression check that the session scenario-change signal fires for edits and custom import, and that import establishes the same baseline and working scenario with a clean workspace.
 - Existing Phase 12 tests continue to cover independent browser sessions, bounded/directed graph projections and parallel route IDs, route execution and baseline comparison, full JSON v1 round trip, and PULSE adapter output.
-- Automated browser click-through was unavailable in this environment because browser-control permission was not granted and no local Playwright/Chromium runner was installed. No browser interaction is claimed as executed.
+- Release build succeeded with 0 warnings and 0 errors. The full automated suite passed: 248/248 tests.
+- Manual browser walkthrough was performed in Chrome against an isolated fresh tab on `localhost:5088`. This covered every app page and the primary actions listed below; the original `localhost:5080` session was not used for scenario edits.
 
 ## Manual interactive control inventory
 
-The following is the review inventory for a human browser walkthrough; it is not a claim that these clicks were performed in this environment.
+The following records the manual browser walkthrough. Primary page actions and state-changing controls were clicked; the walkthrough was not an automated exhaustive test of every invalid-input combination.
 
 | Screen | Controls to exercise | Expected behavior |
 |---|---|---|
-| Shared shell | Overview, Galaxy Explorer, Route Lab, Scenario Studio, Resources & Logistics, Simulation Center, PULSE Lab, Demo Guide navigation | Each route opens; title and active page match. Header reflects the active scenario/session. |
-| Overview | Scenario selector, reset/dirty confirmation if shown, summary cards and page links | Selecting a scenario updates counts; changing scenario clears stale page computations. |
-| Galaxy Explorer | Search, show blocked, reset view, fit, labels, select location, select route | Search filters visible nodes/edges; blocked toggle hides only unavailable routes; buttons affect view; selection reports stable IDs. |
-| Route Lab | Origin, destination, Dijkstra/A*, objective, Run Algorithm, Compare, next path segment, graph controls | Any query edit removes prior result/comparison/highlights. Run uses the selected query. Compare reruns both algorithms on one snapshot. Playback cycles path edges. |
-| Scenario Studio | Example selector/load, route selector and metric inputs/apply, location selector/population/importance/apply, event fields/add/remove, comparison endpoints/run, resource location/type/stock/capacity/rates/apply, ship and mission selectors/editors/apply, horizon/apply, reset, promote, import, export | Editors show loaded values on first render and after entity selection. Validation errors are visible. Reset/promote confirmations describe their scope. Import confirmation explains it replaces both baseline and working snapshots. Export downloads complete JSON v1. |
-| Resources & Logistics | Four tabs; forecast selectors and numeric fields/run; resource/horizon allocation/run; scheduler run; infrastructure budget/run | Editing an input clears the corresponding displayed output. Each Run action recomputes on the current scenario. Scenario edits clear cached results. Proposals remain non-mutating. |
-| Simulation Center | Run Simulation | Result corresponds to current scenario and is cleared as soon as scenario changes. Checkpoint chart appears only when computed checkpoints exist. |
-| PULSE Lab | Event selector, inspect initial schedule, run preview | Changing event clears both outputs. Preview corresponds to the selected current event. Scenario edits clear outputs. The page explains the preview boundary and keeps PULSE separate from Simulation Center. |
-| JSON import/export | Valid JSON, malformed JSON, imported IDs that differ from built-in examples | Valid import starts a custom baseline/working pair; malformed input reports an error without replacing the session. Export can be read back as complete JSON v1. |
+| Shared shell / Overview | Opened all navigation destinations; selected scenario, confirmed/reset demo, followed page links, inspected summary | Each page opened with styled shell and expected route/title. Reset returned the test circuit to baseline. |
+| Galaxy Explorer | Fit, reset view, labels toggle, location search, route filter, selected route and inspected details | Graph rendered with CSS; selected Route 10 showed Active. Fresh graph displayed all active routes as teal solid edges. Filter menu opened and selection worked. |
+| Route Lab | Ran default route, compared Dijkstra/A*, played next path segment, changed objective | Found cost 5, path 1→2→3 via routes 10 and 11. Comparison agreed. Changing objective cleared stale result/comparison/highlights. |
+| Scenario Studio | Edited/applied route, location, inventory, spacecraft, mission and horizon; baseline comparison; event removal and scheduling; JSON export/import; reset | Mutations reported revisions; comparison rendered; event removal worked. Default event ID skipped the existing ID 1, scheduled event 2 successfully, then advanced to 3. Export downloaded JSON v1 and importing it replaced baseline and working state with a clean revision 0. Reset was exercised on the separate demo circuit. |
+| Resources & Logistics | Ran forecast, allocation, mission scheduling and infrastructure planning | Food forecast reported stock 50, projected 98 and unmet 0. Allocation completed; scheduler assigned one mission; infrastructure planner reserved/used 40 for the hydroponics proposal. |
+| Simulation Center | Ran simulation | Rendered two events, one completed mission, checkpoints and outcome rows. |
+| PULSE Lab | Inspected initial schedule and ran preview | Preview reported localized repair, one affected mission, no fallback, and changed its assignment to route 12. PULSE remained a separate preview from Simulation Center. |
+| Demo Guide | Opened guide and clicked Reset Demo | Guide loaded and reset returned the isolated demo scenario to baseline. |
+| JSON import/export | Exported and re-imported valid JSON v1 in Chrome | Browser download appeared as `chronos-scenario.json`; import confirmation was shown and successful. Malformed JSON was not manually entered. |
 
 ## Known limits
 
-- This pass does not add end-to-end browser automation. The inventory above is ready for the local browser walkthrough.
-- JavaScript graph rendering and browser download/confirm behavior are covered by code inspection plus .NET projection/session tests, but still need a permitted real-browser walkthrough.
+- Browser coverage is manual, not automated. Invalid JSON and exhaustive boundary/validation combinations were not exercised interactively; those validation paths are covered by automated tests where applicable.
+- The graph screenshot verified active edge styling; the blocked style is assigned by the opposite explicit class but was not separately verified with a blocked edge in the final fresh tab.
 - Scenario Studio's event editor intentionally adds route-change events and removes listed events; it preserves all supported event types through JSON import/export.

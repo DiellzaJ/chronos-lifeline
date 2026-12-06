@@ -137,7 +137,8 @@
         var common = CommonLocations;
         CompareOrigin = common.FirstOrDefault(x => x.Id == CompareOrigin)?.Id ?? common.FirstOrDefault()?.Id ?? 0;
         CompareDestination = common.FirstOrDefault(x => x.Id == CompareDestination)?.Id ?? common.Skip(1).FirstOrDefault()?.Id ?? CompareOrigin;
-        EventId = Session.Working.Events.FirstOrDefault(x => x.Id == EventId)?.Id ?? Session.Working.Events.FirstOrDefault()?.Id ?? 1;
+        EventId = 1;
+        while (EventId < int.MaxValue && Session.Working.Events.Any(x => x.Id == EventId)) EventId++;
     }
 
     private void LoadSelectedRoute()

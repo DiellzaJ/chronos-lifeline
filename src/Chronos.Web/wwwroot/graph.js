@@ -5,8 +5,8 @@ export function create(host, dotnet) {
   {selector:'node',style:{'background-color':'#28d7bd','label':'data(label)','color':'#eaf2ff','font-size':10,'text-valign':'bottom','text-margin-y':7,'text-outline-width':2,'text-outline-color':'#0a1423','width':24,'height':24,'border-width':1,'border-color':'#a4f5e9'}},
   {selector:'node[kind = "Station"]',style:{'background-color':'#a78bfa','shape':'diamond'}},
   {selector:'edge',style:{'width':2,'line-color':'#577693','target-arrow-color':'#8dd8ff','target-arrow-shape':'triangle','curve-style':'bezier','label':'data(label)','font-size':7,'color':'#91a8c2','text-background-color':'#0b1524','text-background-opacity':.8,'text-background-padding':2}},
-  {selector:'edge[available = true]',style:{'line-color':'#28d7bd','target-arrow-color':'#28d7bd','line-style':'solid','opacity':.9}},
-  {selector:'edge[available = false]',style:{'line-color':'#f07178','target-arrow-color':'#f07178','line-style':'dashed','opacity':.65}},
+  {selector:'edge.active',style:{'line-color':'#28d7bd','target-arrow-color':'#28d7bd','line-style':'solid','opacity':.9}},
+  {selector:'edge.blocked',style:{'line-color':'#f07178','target-arrow-color':'#f07178','line-style':'dashed','opacity':.65}},
   {selector:'edge.highlight',style:{'line-color':'#8dd8ff','target-arrow-color':'#8dd8ff','width':5,'z-index':10}},
   {selector:'node.connected',style:{'background-color':'#8dd8ff','border-color':'#d5f3ff','width':30,'height':30}},
   {selector:':selected',style:{'overlay-color':'#8dd8ff','overlay-opacity':.14,'overlay-padding':6}}
@@ -17,7 +17,7 @@ export function create(host, dotnet) {
 }
 export function update(host, nodes, edges, paths) {
  const state=graphs.get(host); if(!state)return; const cy=state.cy; const selected=cy.$(':selected').id();
- const count=Math.max(nodes.length,1);cy.batch(()=>{cy.elements().remove();cy.add(nodes.map((n,i)=>({data:{...n},position:{x:360+260*Math.cos(2*Math.PI*i/count),y:280+220*Math.sin(2*Math.PI*i/count)}})));cy.add(edges.map(e=>({data:{...e,label:e.id}})));cy.edges().forEach(e=>{if(paths.includes(e.id()))e.addClass('highlight')});});
+ const count=Math.max(nodes.length,1);cy.batch(()=>{cy.elements().remove();cy.add(nodes.map((n,i)=>({data:{...n},position:{x:360+260*Math.cos(2*Math.PI*i/count),y:280+220*Math.sin(2*Math.PI*i/count)}})));cy.add(edges.map(e=>({data:{...e,label:e.id}})));cy.edges().forEach(e=>{e.addClass(e.data('available')?'active':'blocked');if(paths.includes(e.id()))e.addClass('highlight')});});
  cy.layout({name:'cose',animate:false,randomize:false,nodeRepulsion:5000,idealEdgeLength:100,gravity:.2}).run();
  if(selected){const keep=cy.getElementById(selected);if(keep.length)keep.select();}
 }

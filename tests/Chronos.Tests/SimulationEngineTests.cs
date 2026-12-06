@@ -20,6 +20,11 @@ public sealed class SimulationEngineTests
         Assert.Equal(1, result.Statistics.MissionsCompleted);
         Assert.Equal(MissionState.Completed, Assert.Single(result.Missions).State);
         Assert.Equal(7.2, result.Galaxy.GetLocation(20).Resources[ResourceType.Medicine].Stock, 8);
+        Assert.Equal(15, result.TransportTotals.Distance);
+        Assert.Equal(15, result.TransportTotals.TravelTimeHours);
+        Assert.Equal(25, result.TransportTotals.Fuel);
+        Assert.Equal(0.1, result.TransportTotals.RiskExposure);
+        Assert.Equal(30, result.TransportTotals.OperatingCostCredits);
         Assert.Equal(sourceBefore, example.Graph.GetLocation(10).Resources[ResourceType.Medicine].Stock);
         Assert.True(result.Score.Total is >= 0 and <= 100);
         Assert.NotEqual(example.Graph.Revision, result.Galaxy.Revision);

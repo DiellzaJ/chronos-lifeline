@@ -57,6 +57,10 @@ if (args.Length > 0 && args[0] == "pulse-benchmark")
     return EvaluationCommands.PulseBenchmark(args);
 if (args.Length > 0 && args[0] == "schedule-benchmark")
     return EvaluationCommands.ScheduleBenchmark(args);
+if (args.Length > 0 && args[0] == "integrated-benchmark")
+    return EvaluationCommands.IntegratedBenchmark(args);
+if (args.Length > 0 && args[0] == "pruning-benchmark")
+    return EvaluationCommands.PruningBenchmark(args);
 
 if (args.Length > 1 || (args.Length == 1 && args[0] != "example"))
     return Usage();

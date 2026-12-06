@@ -55,6 +55,11 @@ public static class SimulationEngine
         var unsupported = 0;
         var shortage = 0d;
         var waste = 0d;
+        var transportDistance = 0d;
+        var transportTravelTime = 0d;
+        var transportFuel = 0d;
+        var transportRisk = 0d;
+        var transportOperatingCost = 0d;
         var replanTicks = 0L;
 
         void Replan(int? eventId = null, string eventType = "initial")
@@ -132,6 +137,13 @@ public static class SimulationEngine
                     }
                     ships.Remove(ship.Id);
                     dispatched++;
+                    var deliveryTotals = item.Assignment.DeliveryLeg.Totals;
+                    transportDistance = SumFinite(transportDistance, deliveryTotals.Distance);
+                    transportTravelTime = SumFinite(transportTravelTime, deliveryTotals.TravelTimeHours);
+                    transportFuel = SumFinite(transportFuel, deliveryTotals.Fuel);
+                    transportRisk = SumFinite(transportRisk, deliveryTotals.RiskExposure);
+                    transportOperatingCost = SumFinite(transportOperatingCost,
+                        deliveryTotals.TravelTimeHours * ship.OperatingCostPerHour);
                     queue.Enqueue(new(QueueKind.Arrival, Assignment: item.Assignment, Generation: item.Generation),
                         (item.Assignment.ArrivalHours, (int)QueueKind.Arrival, item.Assignment.Mission.Id));
                     break;
@@ -166,7 +178,8 @@ public static class SimulationEngine
             replanningDiagnostics.Count(item => !item.Feasible),
             TimeSpan.FromTicks(replanningDiagnostics.Sum(item => item.Elapsed.Ticks)));
         return new SimulationResult(graph, ships.Values, missions.Values, checkpoints, finalPlan, score, stats,
-            replanningStrategy.Kind, replanningDiagnostics, replanningSummary);
+            replanningStrategy.Kind, replanningDiagnostics, replanningSummary,
+            new(transportDistance, transportTravelTime, transportFuel, transportRisk, transportOperatingCost));
     }
 
     private static int CountChangedAssignments(Dictionary<int, MissionAssignment>? previous,
@@ -372,4 +385,6 @@ public static class SimulationEngine
 
     private static double Finite(double value) => double.IsFinite(value)
         ? value : throw new OverflowException("Simulation accounting exceeded the finite double range.");
+
+    private static double SumFinite(double total, double amount) => Finite(total + amount);
 }

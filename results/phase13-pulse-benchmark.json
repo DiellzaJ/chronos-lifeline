@@ -1,0 +1,38 @@
+{
+  "warmups": 2,
+  "repetitions": 5,
+  "blindGreedy": {
+    "name": "Blind first-feasible",
+    "medianMilliseconds": 0.0113,
+    "minimumMilliseconds": 0.0096,
+    "maximumMilliseconds": 0.0149,
+    "medianAllocatedBytes": 12528,
+    "utility": 14,
+    "assignedMissions": 2,
+    "routeScore": 0.16333333333333333
+  },
+  "fullReoptimization": {
+    "name": "Full improved",
+    "medianMilliseconds": 0.0476,
+    "minimumMilliseconds": 0.0466,
+    "maximumMilliseconds": 0.0508,
+    "medianAllocatedBytes": 59856,
+    "utility": 14,
+    "assignedMissions": 2,
+    "routeScore": 0.16333333333333333
+  },
+  "pulse": {
+    "name": "PULSE localized",
+    "medianMilliseconds": 0.0216,
+    "minimumMilliseconds": 0.0188,
+    "maximumMilliseconds": 0.0532,
+    "medianAllocatedBytes": 24504,
+    "utility": 14,
+    "assignedMissions": 2,
+    "routeScore": 0.16333333333333333
+  },
+  "pulseWasLocalized": true,
+  "seededMissions": 1,
+  "affectedMissions": 1,
+  "preservedMissions": 1
+}

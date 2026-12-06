@@ -1,0 +1,34 @@
+{
+  "tier": "small",
+  "scenario": "Typical",
+  "seed": 43,
+  "warmups": 2,
+  "repetitions": 5,
+  "locations": 100,
+  "routes": 500,
+  "missions": 50,
+  "processPeakWorkingSetBytes": null,
+  "dijkstra": {
+    "name": "Dijkstra",
+    "medianMilliseconds": 0.1452,
+    "minimumMilliseconds": 0.1447,
+    "maximumMilliseconds": 0.1619,
+    "medianAllocatedBytes": 27536,
+    "settledNodes": 100,
+    "examinedEdges": 500,
+    "routeCost": 103.97319637980314
+  },
+  "aStar": {
+    "name": "A*",
+    "medianMilliseconds": 0.132,
+    "minimumMilliseconds": 0.1192,
+    "maximumMilliseconds": 0.1377,
+    "medianAllocatedBytes": 23480,
+    "settledNodes": 32,
+    "examinedEdges": 156,
+    "routeCost": 103.97319637980314
+  },
+  "resultsAgree": true,
+  "runtime": ".NET 10.0.12",
+  "operatingSystem": "macOS 26.6.2"
+}

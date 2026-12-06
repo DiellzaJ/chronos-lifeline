@@ -1,0 +1,27 @@
+{
+  "tier": "small",
+  "seed": 43,
+  "warmups": 1,
+  "repetitions": 5,
+  "improvementAttempts": 4,
+  "firstFeasible": {
+    "name": "First-feasible",
+    "medianMilliseconds": 28.635,
+    "minimumMilliseconds": 28.131,
+    "maximumMilliseconds": 29.7471,
+    "medianAllocatedBytes": 8783816,
+    "utility": 5158,
+    "assignedMissions": 12,
+    "routeScore": 31.878685640387364
+  },
+  "boundedImprovement": {
+    "name": "Bounded improvement",
+    "medianMilliseconds": 49.343,
+    "minimumMilliseconds": 48.3165,
+    "maximumMilliseconds": 245.2295,
+    "medianAllocatedBytes": 70781328,
+    "utility": 5374,
+    "assignedMissions": 12,
+    "routeScore": 31.327444243761356
+  }
+}

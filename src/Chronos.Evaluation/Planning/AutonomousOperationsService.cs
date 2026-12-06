@@ -14,7 +14,8 @@ public static class AutonomousOperationsService
     private const long NoUnits = 0;
 
     public static AutonomousOperationsResult Run(ScenarioSnapshot scenario,
-        AutonomousOperationsOptions? options = null, CancellationToken cancellationToken = default)
+        AutonomousOperationsOptions? options = null, CancellationToken cancellationToken = default,
+        Chronos.Algorithms.Simulation.ISimulationReplanningStrategy? replanningStrategy = null)
     {
         ArgumentNullException.ThrowIfNull(scenario);
         options ??= AutonomousOperationsOptions.ForHorizon(scenario.HorizonHours);
@@ -70,7 +71,8 @@ public static class AutonomousOperationsService
         cancellationToken.ThrowIfCancellationRequested();
         var simulationScenario = new SimulationScenario(graph, scenario.Spacecraft, allMissions,
             scenario.Events, scenario.HorizonHours, scenario.Scheduling, scenario.Scoring);
-        var simulation = SimulationEngine.Run(simulationScenario);
+        var simulation = SimulationEngine.Run(simulationScenario,
+            replanningStrategy ?? new Chronos.Algorithms.Simulation.GlobalBaselineReplanningStrategy());
 
         return new(scenario.Name, scenario.Seed, scenario.GraphRevision, options.Forecast.HorizonHours,
             forecasts, shortages, allocations, supplyMissions, unconverted, schedule, infrastructure, simulation);

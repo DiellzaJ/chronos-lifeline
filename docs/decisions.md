@@ -1,5 +1,13 @@
 # Design decisions and open questions
 
+## Phase 12 synchronization follow-up
+
+- `ScenarioSession` and its `ScenarioWorkspace` remain scoped to one Blazor circuit (browser tab connection), not a process-wide singleton. Internal interactive navigation shares that scope. A full document reload creates a new circuit and restores the default fixture; edits are not persisted across reloads or reconnects. Per-tab durable persistence remains unimplemented, so users should export a custom scenario before reloading if they need to retain it.
+- Scenario Studio binds route availability through explicit string values (`available` and `blocked`) and maps those values to the model bool. Binding the native select directly to a C# bool left no visible selected option in Chrome.
+- `ScenarioWorkspace` compares the complete candidate snapshot before replacement. A content-identical edit/reset/baseline promotion succeeds as a no-op without changing revision, dirty state or the last recorded run. A real mutation swaps the validated snapshot and increments revision once.
+- Snapshot equality compares all modeled scenario inputs, including nested resource/infrastructure maps and dynamic-event subtype fields. This makes no-op detection deterministic and collision-free at the cost of O(V+E+S+M+I+X) comparison per candidate edit; edits already clone and validate a full snapshot at that scale.
+- The initial real-browser reproduction on the pre-fix app confirmed the Availability select rendered blank and an attempted blocked edit reported revision 1 while Overview still showed zero blocked routes. This established that normal navigation retained revision 1 and that the edit control/workspace no-op reporting caused the mismatch. The revised Release build and regression suite pass; a complete post-fix browser walk could not be finished because the test server rendered a blank page in the available Chrome session. See `phase-12-synchronization-qa.md` for exact evidence and limits.
+
 ## Phase 12 — web presentation layer
 
 ### Phase 12 QA corrections

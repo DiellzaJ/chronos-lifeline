@@ -5,6 +5,7 @@ export function create(host, dotnet) {
   {selector:'node',style:{'background-color':'#28d7bd','label':'data(label)','color':'#eaf2ff','font-size':10,'text-valign':'bottom','text-margin-y':7,'text-outline-width':2,'text-outline-color':'#0a1423','width':24,'height':24,'border-width':1,'border-color':'#a4f5e9'}},
   {selector:'node[kind = "Station"]',style:{'background-color':'#a78bfa','shape':'diamond'}},
   {selector:'edge',style:{'width':2,'line-color':'#577693','target-arrow-color':'#8dd8ff','target-arrow-shape':'triangle','curve-style':'bezier','label':'data(label)','font-size':7,'color':'#91a8c2','text-background-color':'#0b1524','text-background-opacity':.8,'text-background-padding':2}},
+  {selector:'edge[available = true]',style:{'line-color':'#28d7bd','target-arrow-color':'#28d7bd','line-style':'solid','opacity':.9}},
   {selector:'edge[available = false]',style:{'line-color':'#f07178','target-arrow-color':'#f07178','line-style':'dashed','opacity':.65}},
   {selector:'edge.highlight',style:{'line-color':'#8dd8ff','target-arrow-color':'#8dd8ff','width':5,'z-index':10}},
   {selector:'node.connected',style:{'background-color':'#8dd8ff','border-color':'#d5f3ff','width':30,'height':30}},

@@ -26,6 +26,28 @@ public sealed class Phase12WebTests
     }
 
     [Fact]
+    public void ScenarioRefreshSignalAndCustomImportResetBothComparisonSnapshots()
+    {
+        var session = new ScenarioSession();
+        var scenarioChanges = 0;
+        session.ScenarioChanged += () => scenarioChanges++;
+        var before = session.Working;
+        var route = before.GetRoute(10);
+        Assert.True(session.Workspace.UpdateRoute(new Route(route.Id, route.OriginId, route.DestinationId,
+            route.Metrics.WithAvailability(false), route.IsWormhole)).Succeeded);
+        session.NotifyChanged();
+        var after = session.Working;
+        Assert.Equal(before.GraphRevision, after.GraphRevision);
+        Assert.NotSame(before, after);
+        Assert.False(GalaxyGraphProjection.Create(after).Edges.Single(x => x.Id == 10).Available);
+        session.LoadCustomScenario(ScenarioExamples.CreateAll()["food-shortage"]);
+        Assert.Equal(2, scenarioChanges);
+        Assert.Equal(session.Baseline.Name, session.Working.Name);
+        Assert.False(session.IsDirty);
+        Assert.Equal("custom", session.ExampleKey);
+    }
+
+    [Fact]
     public void GraphProjectionPreservesDirectedParallelRouteIdsAndBoundsLargeViews()
     {
         var graphData = new GalaxyGraph();

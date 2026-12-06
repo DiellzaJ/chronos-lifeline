@@ -9,11 +9,12 @@
  [Parameter] public EventCallback<int> OnRouteSelected { get; set; }
  [Parameter] public bool ShowBlocked { get; set; } = true;
  private string Search="";
- private ElementReference _host; private IJSObjectReference? _module; private DotNetObjectReference<GraphCanvas>? _self; private bool _ready; private long _revision = -1; private string _pathKey=""; private GalaxyGraphViewModel? Projection; private bool Labels=true;
+ private ElementReference _host; private IJSObjectReference? _module; private DotNetObjectReference<GraphCanvas>? _self; private bool _ready; private ScenarioSnapshot? _renderedScenario; private string _pathKey=""; private GalaxyGraphViewModel? Projection; private bool Labels=true;
+ protected override void OnParametersSet() => Projection = GalaxyGraphProjection.Create(Scenario);
  protected override async Task OnAfterRenderAsync(bool firstRender) {
   if (firstRender) { _module = await JS.InvokeAsync<IJSObjectReference>("import", "./graph.js"); _self = DotNetObjectReference.Create(this); await _module.InvokeVoidAsync("create", _host, _self); _ready = true; }
   var paths=string.Join(',',HighlightedRoutes);
-  if (_ready && (_revision != Scenario.GraphRevision || _pathKey != paths)) { _revision = Scenario.GraphRevision; _pathKey=paths; await Update(); }
+  if (_ready && (!ReferenceEquals(_renderedScenario, Scenario) || _pathKey != paths)) { _renderedScenario = Scenario; _pathKey=paths; await Update(); }
   if (_ready) await _module!.InvokeVoidAsync("filter", _host, Search, ShowBlocked);
   if (_ready) await _module!.InvokeVoidAsync("labels", _host, Labels);
  }

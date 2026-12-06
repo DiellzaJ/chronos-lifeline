@@ -3,36 +3,225 @@
 @inject ScenarioSession Session
 @inject ChronosWebService Engine
 @inject IJSRuntime JS
+
 <PageTitle>Scenario Studio · Chronos Lifeline</PageTitle>
-<div class="page-head"><div><span class="eyebrow">VALIDATED WORKSPACE / 04</span><h2>Scenario Studio</h2><p>Changes apply to this browser session’s working snapshot. Baseline stays isolated until explicitly promoted.</p></div><span class="status-tag">Revision @Session.Revision · @(Session.IsDirty ? "Modified" : "Clean")</span></div>
-<section class="panel"><div class="section-title"><div><span class="eyebrow">WORKSPACE ACTIONS</span><h3>Manage scenario</h3></div></div><div class="toolbar"><select aria-label="Scenario example" @bind="Example"><option value="route-blocked">Route blocked</option><option value="food-shortage">Food shortage</option><option value="insufficient-ship-cargo">Insufficient ship cargo</option><option value="emergency-mission">Emergency mission</option></select><button class="btn" @onclick="LoadExample">Load example</button><button class="btn" @onclick="Export">Export JSON v1</button><label class="btn">Import JSON v1<InputFile OnChange="Import" accept="application/json,.json" hidden /></label><button class="btn warn" @onclick="Reset">Reset working copy</button><button class="btn" @onclick="Promote">Promote working to baseline</button></div>@if(Message is not null){<div class="notice @(IsError?"error":"success")">@Message</div>}</section>
-<div class="overview-grid"><section class="panel"><span class="eyebrow">IMMEDIATE EDIT</span><h3>Route availability and metrics</h3><div class="field-grid"><label class="field">Route<select @bind="RouteId" @bind:after="SyncInputs">@foreach(var r in Session.Working.Routes){<option value="@r.Id">Route @r.Id · @r.OriginId → @r.DestinationId</option>}</select></label><label class="field">Distance<input type="number" min="0" step="any" @bind="Distance" /></label><label class="field">Travel time (hours)<input type="number" min="0" step="any" @bind="TravelTime" /></label><label class="field">Fuel consumption<input type="number" min="0" step="any" @bind="Fuel" /></label><label class="field">Availability<select @bind="Available"><option value="true">Available</option><option value="false">Blocked</option></select></label></div><button class="btn primary" @onclick="ApplyRoute">Apply route edit</button><p class="subtle">This changes the current working graph immediately. A scheduled event below is future simulation input and does not alter route queries now.</p></section>
-<section class="panel"><span class="eyebrow">LOCATION EDIT</span><h3>Population & strategic importance</h3><div class="field-grid"><label class="field">Location<select @bind="LocationId" @bind:after="SyncInputs">@foreach(var l in Session.Working.Locations){<option value="@l.Id">@l.Name · @l.Id</option>}</select></label><label class="field">Population<input type="number" min="0" step="1" @bind="Population" /></label><label class="field">Strategic importance<input type="number" min="0" step="any" @bind="Importance" /></label></div><button class="btn primary" @onclick="ApplyLocation">Apply location edit</button></section></div>
-<div class="overview-grid"><section class="panel"><span class="eyebrow">SCHEDULED EVENT</span><h3>Add future route-change event</h3><div class="field-grid"><label class="field">Event ID<input type="number" min="1" @bind="EventId" /></label><label class="field">Occurs at (simulation hours)<input type="number" min="0" step="any" @bind="EventAt" /></label><label class="field">Severity [0,1]<input type="number" min="0" max="1" step="any" @bind="Severity" /></label></div><button class="btn" @onclick="AddRouteEvent">Schedule route change</button><h4>Current scheduled events</h4>@if(Session.Working.Events.Count==0){<p class="subtle">No events in this scenario.</p>}else{<div class="card-list">@foreach(var ev in Session.Working.Events){<div class="event-card"><b>Event @ev.Id · @ev.GetType().Name</b><small>@ev.OccursAtHours simulation hours · severity @ev.Severity <button class="btn warn" @onclick="()=>RemoveEvent(ev.Id)">Remove</button></small></div>}</div>}</section>
-<section class="panel"><span class="eyebrow">BASELINE VS WORKING</span><h3>Route outcome comparison</h3><div class="field-grid"><label class="field">Origin<select @bind="CompareOrigin">@foreach(var l in Session.Working.Locations){<option value="@l.Id">@l.Name · @l.Id</option>}</select></label><label class="field">Destination<select @bind="CompareDestination">@foreach(var l in Session.Working.Locations){<option value="@l.Id">@l.Name · @l.Id</option>}</select></label></div><button class="btn primary" @onclick="Compare">Run both route queries</button>@if(Before is not null && After is not null){<div class="table-wrap" style="margin-top:12px"><table class="data-table"><thead><tr><th>Snapshot</th><th>Reachable</th><th>Distance cost</th><th>Location path</th><th>Route IDs</th></tr></thead><tbody><tr><td>Baseline</td><td>@Before.IsReachable</td><td>@(Before.TotalCost?.ToString("0.###")??"—")</td><td>@string.Join(" → ",Before.LocationIds)</td><td>@string.Join(", ",Before.RouteIds)</td></tr><tr><td>Working rev @Session.Revision</td><td>@After.IsReachable</td><td>@(After.TotalCost?.ToString("0.###")??"—")</td><td>@string.Join(" → ",After.LocationIds)</td><td>@string.Join(", ",After.RouteIds)</td></tr></tbody></table></div><p class="subtle">These are separate real Dijkstra executions. Costs are comparable for the distance objective and these selected endpoints.</p>}</section></div>
-<div class="overview-grid"><section class="panel"><span class="eyebrow">RESOURCE EDIT</span><h3>Initial inventory values</h3><div class="field-grid"><label class="field">Location<select @bind="ResourceLocationId" @bind:after="SyncInputs">@foreach(var l in Session.Working.Locations){<option value="@l.Id">@l.Name · @l.Id</option>}</select></label><label class="field">Resource<select @bind="ResourceType" @bind:after="SyncInputs"><option value="Food">Food</option><option value="Medicine">Medicine</option></select></label><label class="field">Stock<input type="number" min="0" step="any" @bind="Stock" /></label><label class="field">Storage capacity<input type="number" min="0" step="any" @bind="Storage" /></label><label class="field">Production per hour<input type="number" min="0" step="any" @bind="Production" /></label><label class="field">Consumption per hour<input type="number" min="0" step="any" @bind="Consumption" /></label></div><button class="btn primary" @onclick="ApplyResource">Apply inventory edit</button></section>
-<section class="panel"><span class="eyebrow">SHIP & MISSION EDIT</span><h3>Operational parameters</h3><div class="field-grid"><label class="field">Spacecraft<select @bind="ShipId" @bind:after="SyncInputs">@foreach(var s in Session.Working.Spacecraft){<option value="@s.Id">@s.Name · @s.Id</option>}</select></label><label class="field">Cargo capacity<input type="number" min="0" step="any" @bind="CargoCapacity" /></label><label class="field">Current fuel<input type="number" min="0" step="any" @bind="CurrentFuel" /></label><label class="field">Mission<select @bind="MissionId" @bind:after="SyncInputs">@foreach(var m in Session.Working.Missions){<option value="@m.Id">Mission @m.Id · @m.OriginId → @m.DestinationId</option>}</select></label><label class="field">Mission cargo amount<input type="number" min="0.001" step="any" @bind="MissionCargo" /></label><label class="field">Deadline (simulation hours)<input type="number" min="0" step="any" @bind="MissionDeadline" /></label><label class="field">Priority<input type="number" min="0" step="1" @bind="MissionPriority" /></label></div><div class="toolbar"><button class="btn primary" @onclick="ApplyShip">Apply spacecraft edit</button><button class="btn primary" @onclick="ApplyMission">Apply mission edit</button></div></section></div>
+<div class="page-head"><div><span class="eyebrow">VALIDATED WORKSPACE / 04</span><h2>Scenario Studio</h2><p>Changes apply to this browser session’s working snapshot. Imports start a new baseline and working copy.</p></div><span class="status-tag">Revision @Session.Revision · @(Session.IsDirty ? "Modified" : "Clean")</span></div>
+
+<section class="panel">
+    <div class="section-title"><div><span class="eyebrow">WORKSPACE ACTIONS</span><h3>Manage scenario</h3></div></div>
+    <div class="toolbar">
+        <select aria-label="Scenario example" @bind="Example">
+            <option value="route-blocked">Route blocked</option><option value="food-shortage">Food shortage</option>
+            <option value="insufficient-ship-cargo">Insufficient ship cargo</option><option value="emergency-mission">Emergency mission</option>
+            @if (Session.ExampleKey == "custom") { <option value="custom">Imported: @Session.Working.Name</option> }
+        </select>
+        <button class="btn" @onclick="LoadExample" disabled="@(Example == "custom")">Load example</button>
+        <button class="btn" @onclick="Export">Export JSON v1</button>
+        <label class="btn">Import JSON v1<InputFile OnChange="Import" accept="application/json,.json" hidden /></label>
+        <button class="btn warn" @onclick="Reset">Reset working copy</button>
+        <button class="btn" @onclick="Promote">Promote working to baseline</button>
+    </div>
+    @if (Message is not null) { <div class="notice @(IsError ? "error" : "success")">@Message</div> }
+</section>
+
+<div class="overview-grid">
+    <section class="panel"><span class="eyebrow">IMMEDIATE EDIT</span><h3>Route availability and metrics</h3>
+        @if (SelectedRoute is { } route) {
+            <div class="field-grid">
+                <label class="field">Route<select @bind="RouteId" @bind:after="LoadSelectedRoute">@foreach (var item in Session.Working.Routes) { <option value="@item.Id">Route @item.Id · @item.OriginId → @item.DestinationId</option> }</select></label>
+                <label class="field">Distance<input type="number" min="0" step="any" @bind="Distance" /></label>
+                <label class="field">Travel time (hours)<input type="number" min="0" step="any" @bind="TravelTime" /></label>
+                <label class="field">Fuel consumption<input type="number" min="0" step="any" @bind="Fuel" /></label>
+                <label class="field">Availability<select @bind="Available"><option value="true">Available</option><option value="false">Blocked</option></select></label>
+            </div>
+            <button class="btn primary" @onclick="ApplyRoute">Apply route edit</button>
+            <p class="subtle">This changes the working graph immediately. A scheduled route event is future simulation input and does not alter route queries now.</p>
+        } else { <p class="subtle">This scenario has no routes to edit.</p> }
+    </section>
+    <section class="panel"><span class="eyebrow">LOCATION EDIT</span><h3>Population & strategic importance</h3>
+        @if (SelectedLocation is { } location) {
+            <div class="field-grid"><label class="field">Location<select @bind="LocationId" @bind:after="LoadSelectedLocation">@foreach (var item in Session.Working.Locations) { <option value="@item.Id">@item.Name · @item.Id</option> }</select></label>
+            <label class="field">Population<input type="number" min="0" step="1" @bind="Population" /></label><label class="field">Strategic importance<input type="number" min="0" step="any" @bind="Importance" /></label></div>
+            <button class="btn primary" @onclick="ApplyLocation">Apply location edit</button>
+        } else { <p class="subtle">This scenario has no locations to edit.</p> }
+    </section>
+</div>
+
+<div class="overview-grid">
+    <section class="panel"><span class="eyebrow">SCHEDULED EVENT</span><h3>Add future route-change event</h3>
+        @if (SelectedRoute is not null) {
+            <div class="field-grid"><label class="field">Event ID<input type="number" min="1" @bind="EventId" /></label><label class="field">Occurs at (simulation hours)<input type="number" min="0" step="any" @bind="EventAt" /></label><label class="field">Severity [0,1]<input type="number" min="0" max="1" step="any" @bind="Severity" /></label></div>
+            <button class="btn" @onclick="AddRouteEvent">Schedule route change</button>
+        } else { <p class="subtle">Add a route before scheduling a route-change event.</p> }
+        <h4>Current scheduled events</h4>
+        @if (Session.Working.Events.Count == 0) { <p class="subtle">No events in this scenario.</p> }
+        else { <div class="card-list">@foreach (var item in Session.Working.Events) { <div class="event-card"><b>Event @item.Id · @item.GetType().Name</b><small>@item.OccursAtHours simulation hours · severity @item.Severity <button class="btn warn" @onclick="() => RemoveEvent(item.Id)">Remove</button></small></div> }</div> }
+    </section>
+    <section class="panel"><span class="eyebrow">BASELINE VS WORKING</span><h3>Route outcome comparison</h3>
+        @if (CommonLocations.Count > 0) {
+            <div class="field-grid"><label class="field">Origin<select @bind="CompareOrigin" @bind:after="InvalidateComparison">@foreach (var item in CommonLocations) { <option value="@item.Id">@item.Name · @item.Id</option> }</select></label>
+            <label class="field">Destination<select @bind="CompareDestination" @bind:after="InvalidateComparison">@foreach (var item in CommonLocations) { <option value="@item.Id">@item.Name · @item.Id</option> }</select></label></div>
+            <button class="btn primary" @onclick="Compare">Run both route queries</button>
+        } else { <p class="subtle">No common location IDs exist between baseline and working snapshots, so a valid comparison is unavailable.</p> }
+        @if (Before is not null && After is not null) {
+            <div class="table-wrap" style="margin-top:12px"><table class="data-table"><thead><tr><th>Snapshot</th><th>Reachable</th><th>Distance cost</th><th>Location path</th><th>Route IDs</th></tr></thead>
+            <tbody><tr><td>Baseline · @Session.Baseline.Name</td><td>@Before.IsReachable</td><td>@(Before.TotalCost?.ToString("0.###") ?? "—")</td><td>@string.Join(" → ", Before.LocationIds)</td><td>@string.Join(", ", Before.RouteIds)</td></tr>
+            <tr><td>Working · @Session.Working.Name · rev @ComparisonRevision</td><td>@After.IsReachable</td><td>@(After.TotalCost?.ToString("0.###") ?? "—")</td><td>@string.Join(" → ", After.LocationIds)</td><td>@string.Join(", ", After.RouteIds)</td></tr></tbody></table></div>
+            <p class="subtle">Independent Dijkstra distance queries on the baseline and working snapshots, using the same endpoint IDs.</p>
+        }
+    </section>
+</div>
+
+<div class="overview-grid">
+    <section class="panel"><span class="eyebrow">RESOURCE EDIT</span><h3>Initial inventory values</h3>
+        @if (SelectedInventory is not null) {
+            <div class="field-grid"><label class="field">Location<select @bind="ResourceLocationId" @bind:after="LoadSelectedInventory">@foreach (var item in Session.Working.Locations) { <option value="@item.Id">@item.Name · @item.Id</option> }</select></label>
+            <label class="field">Resource<select @bind="ResourceType" @bind:after="LoadSelectedInventory">@foreach (var type in AvailableResourceTypes) { <option value="@type">@type</option> }</select></label>
+            <label class="field">Stock<input type="number" min="0" step="any" @bind="Stock" /></label><label class="field">Storage capacity<input type="number" min="0" step="any" @bind="Storage" /></label>
+            <label class="field">Production per hour<input type="number" min="0" step="any" @bind="Production" /></label><label class="field">Consumption per hour<input type="number" min="0" step="any" @bind="Consumption" /></label></div>
+            <button class="btn primary" @onclick="ApplyResource">Apply inventory edit</button>
+        } else { <p class="subtle">The selected location has no modeled resource inventory.</p> }
+    </section>
+    <section class="panel"><span class="eyebrow">SHIP & MISSION EDIT</span><h3>Operational parameters</h3>
+        @if (SelectedShip is { } ship && SelectedMission is { } mission) {
+            <div class="field-grid"><label class="field">Spacecraft<select @bind="ShipId" @bind:after="LoadSelectedShip">@foreach (var item in Session.Working.Spacecraft) { <option value="@item.Id">@item.Name · @item.Id</option> }</select></label>
+            <label class="field">Cargo capacity<input type="number" min="0" step="any" @bind="CargoCapacity" /></label><label class="field">Current fuel<input type="number" min="0" step="any" @bind="CurrentFuel" /></label>
+            <label class="field">Mission<select @bind="MissionId" @bind:after="LoadSelectedMission">@foreach (var item in Session.Working.Missions) { <option value="@item.Id">Mission @item.Id · @item.OriginId → @item.DestinationId</option> }</select></label>
+            <label class="field">Mission cargo amount<input type="number" min="0.001" step="any" @bind="MissionCargo" /></label><label class="field">Deadline (simulation hours)<input type="number" min="0" step="any" @bind="MissionDeadline" /></label><label class="field">Priority<input type="number" min="0" step="1" @bind="MissionPriority" /></label></div>
+            <div class="toolbar"><button class="btn primary" @onclick="ApplyShip">Apply spacecraft edit</button><button class="btn primary" @onclick="ApplyMission">Apply mission edit</button></div>
+        } else { <p class="subtle">Both a spacecraft and mission are required for these editors.</p> }
+    </section>
+</div>
+
 <section class="panel" style="margin-top:14px"><span class="eyebrow">SIMULATION CONFIGURATION</span><h3>Scenario horizon</h3><div class="field-grid"><label class="field">Horizon (simulation hours)<input type="number" min="0" step="any" @bind="HorizonHours" /></label></div><button class="btn primary" @onclick="ChangeHorizon">Apply horizon</button></section>
+
 @code {
- private IJSObjectReference? _files; private string Example="route-blocked"; private string? Message; private bool IsError; private int RouteId=10,LocationId=1,Population=1000,CompareOrigin=1,CompareDestination=3,EventId=10,ResourceLocationId=1,ShipId=1,MissionId=1,MissionPriority=4; private double Distance=2,TravelTime=2,Fuel=2,Importance=3,EventAt=12,Severity=.5,Stock=0,Storage=100,Production=1,Consumption=2,CargoCapacity=20,CurrentFuel=50,MissionCargo=5,MissionDeadline=48,HorizonHours=48; private bool Available=true; private ResourceType ResourceType=Chronos.Core.Domain.ResourceType.Food; private RouteSearchResult? Before,After;
- protected override async Task OnAfterRenderAsync(bool first){if(first){_files=await JS.InvokeAsync<IJSObjectReference>("import","./files.js"); SyncInputs();}}
- private void SyncInputs(){var r=Session.Working.Routes.FirstOrDefault(x=>x.Id==RouteId)??Session.Working.Routes.FirstOrDefault();if(r is not null){RouteId=r.Id;Distance=r.Metrics.Distance;TravelTime=r.Metrics.TravelTimeHours;Fuel=r.Metrics.FuelConsumption;Available=r.Metrics.IsAvailable;} var l=Session.Working.Locations.FirstOrDefault(x=>x.Id==LocationId)??Session.Working.Locations.FirstOrDefault();if(l is not null){LocationId=l.Id;Population=(int)Math.Min(int.MaxValue,l.Population);Importance=l.StrategicImportance;}var inv=Session.Working.Locations.FirstOrDefault(x=>x.Id==ResourceLocationId)?.Resources.GetValueOrDefault(ResourceType);if(inv is not null){Stock=inv.Stock;Storage=inv.StorageCapacity;Production=inv.ProductionPerHour;Consumption=inv.ConsumptionPerHour;}var ship=Session.Working.Spacecraft.FirstOrDefault(x=>x.Id==ShipId);if(ship is not null){CargoCapacity=ship.CargoCapacity;CurrentFuel=ship.CurrentFuel;}var mission=Session.Working.Missions.FirstOrDefault(x=>x.Id==MissionId);if(mission is not null){MissionCargo=mission.CargoAmount;MissionDeadline=mission.DeadlineHours;MissionPriority=mission.Priority;} }
- private async Task LoadExample(){if(Session.IsDirty&&!await JS.InvokeAsync<bool>("confirm","Load another example and discard this working scenario?"))return;Session.LoadExample(Example);SyncInputs();Before=After=null;Notify("Example scenario loaded.");}
- private void ApplyRoute()=>Safe(()=>{var old=Session.Working.GetRoute(RouteId);Finish(Session.Workspace.UpdateRoute(new Route(old.Id,old.OriginId,old.DestinationId,new RouteMetrics(Distance,TravelTime,Fuel,old.Metrics.Risk,old.Metrics.MaximumCapacity,old.Metrics.Reliability,Available),old.IsWormhole)));});
- private void ApplyLocation()=>Safe(()=>{var old=Session.Working.GetLocation(LocationId);Finish(Session.Workspace.UpdateLocation(new Location(old.Id,old.Name,old.Kind,old.Position,Population,old.TechnologyLevel,old.DefenseLevel,Importance,old.Resources.Values)));});
- private void ApplyResource()=>Safe(()=>{var old=Session.Working.GetLocation(ResourceLocationId);if(!old.Resources.TryGetValue(ResourceType,out var previous)){Notify($"{old.Name} has no modeled {ResourceType} inventory.",true);return;}var updated=new ResourceInventory(ResourceType,Stock,Storage,Production,Consumption,previous.Importance,previous.IsAvailable);var resources=old.Resources.Values.Where(x=>x.Type!=ResourceType).Append(updated);Finish(Session.Workspace.UpdateLocation(new Location(old.Id,old.Name,old.Kind,old.Position,old.Population,old.TechnologyLevel,old.DefenseLevel,old.StrategicImportance,resources)));});
- private void ApplyShip()=>Safe(()=>{var ship=Session.Working.Spacecraft.First(x=>x.Id==ShipId);Finish(Session.Workspace.UpdateSpacecraft(new Spacecraft(ship.Id,ship.Name,ship.LocationId,CargoCapacity,ship.FuelCapacity,CurrentFuel,ship.Speed,ship.AvailableAtHours,ship.Reliability,ship.OperatingCostPerHour,ship.Capabilities)));});
- private void ApplyMission()=>Safe(()=>{var mission=Session.Working.Missions.First(x=>x.Id==MissionId);Finish(Session.Workspace.UpdateMission(new Mission(mission.Id,mission.OriginId,mission.DestinationId,mission.CargoType,MissionCargo,MissionDeadline,MissionPriority,mission.Importance,mission.RequiredCapabilities,mission.State)));});
- private void Safe(Action action){try{action();}catch(Exception e){Notify(e.Message,true);}}
- private void AddRouteEvent()=>Safe(()=>{var route=Session.Working.GetRoute(RouteId);var newMetrics=new RouteMetrics(Distance,TravelTime,Fuel,route.Metrics.Risk,route.Metrics.MaximumCapacity,route.Metrics.Reliability,Available);var reason=Available?RouteChangeReason.Restored:RouteChangeReason.Blocked;Finish(Session.Workspace.AddEvent(new RouteChangedEvent(EventId,EventAt,Severity,RouteId,reason,newMetrics)));});
- private void RemoveEvent(int id)=>Finish(Session.Workspace.RemoveEvent(id));
- private async Task Reset(){if(await JS.InvokeAsync<bool>("confirm","Reset the working scenario to its current baseline?")){Finish(Session.Workspace.Reset());Before=After=null;}}
- private async Task Promote(){if(await JS.InvokeAsync<bool>("confirm","Replace the baseline with the current working scenario? This cannot be undone with Reset."))Finish(Session.Workspace.CloneWorkingAsBaseline());}
- private async Task ChangeHorizon(){try{Finish(Session.Workspace.SetHorizon(HorizonHours));}catch(Exception e){Notify(e.Message,true);}}
- private async Task Import(InputFileChangeEventArgs e){try{if(Session.IsDirty&&!await JS.InvokeAsync<bool>("confirm","Importing replaces the current working scenario. Continue?"))return;await using var stream=e.File.OpenReadStream(5*1024*1024);using var reader=new StreamReader(stream);var snapshot=Engine.ParseScenario(await reader.ReadToEndAsync());Finish(Session.Workspace.Replace(snapshot));}catch(Exception ex){Notify(ex.Message,true);}}
- private async Task Export(){try{await _files!.InvokeVoidAsync("download","chronos-scenario.json",Engine.SerializeScenario(Session.Working));Notify("Scenario JSON v1 exported.");}catch(Exception ex){Notify(ex.Message,true);}}
- private void Compare(){try{Before=Engine.Route(Session.Baseline,CompareOrigin,CompareDestination,RouteMetric.Distance);After=Engine.Route(Session.Working,CompareOrigin,CompareDestination,RouteMetric.Distance);Session.RecordRun(After);Message="Baseline and working results recomputed.";IsError=false;}catch(Exception e){Notify(e.Message,true);}}
- private void Finish(ScenarioEditResult result){if(result.Succeeded){Session.NotifyChanged();Before=After=null;Notify($"Edit accepted. Workspace revision {result.Revision}.");SyncInputs();}else Notify(result.Error??"Edit rejected.",true);}
- private void Notify(string text,bool error=false){Message=text;IsError=error;}
- public async ValueTask DisposeAsync(){if(_files is not null)await _files.DisposeAsync();}
+    private IJSObjectReference? _files;
+    private string Example = "route-blocked";
+    private string? Message;
+    private bool IsError;
+    private int RouteId, LocationId, CompareOrigin, CompareDestination, EventId, ResourceLocationId, ShipId, MissionId, MissionPriority;
+    private long Population;
+    private double Distance, TravelTime, Fuel, Importance, EventAt = 12, Severity = .5, Stock, Storage, Production, Consumption, CargoCapacity, CurrentFuel, MissionCargo, MissionDeadline, HorizonHours;
+    private bool Available;
+    private ResourceType ResourceType = Chronos.Core.Domain.ResourceType.Food;
+    private RouteSearchResult? Before, After;
+    private long ComparisonRevision;
+    private Location? SelectedLocation => Session.Working.Locations.FirstOrDefault(x => x.Id == LocationId);
+    private Route? SelectedRoute => Session.Working.Routes.FirstOrDefault(x => x.Id == RouteId);
+    private Spacecraft? SelectedShip => Session.Working.Spacecraft.FirstOrDefault(x => x.Id == ShipId);
+    private Mission? SelectedMission => Session.Working.Missions.FirstOrDefault(x => x.Id == MissionId);
+    private ResourceInventory? SelectedInventory => Session.Working.Locations.FirstOrDefault(x => x.Id == ResourceLocationId)?.Resources.GetValueOrDefault(ResourceType);
+    private IReadOnlyList<ResourceType> AvailableResourceTypes => Session.Working.Locations.FirstOrDefault(x => x.Id == ResourceLocationId)?.Resources.Keys.Order().ToArray() ?? Array.Empty<ResourceType>();
+    private IReadOnlyList<Location> CommonLocations => Session.Baseline.Locations.Where(b => Session.Working.Locations.Any(w => w.Id == b.Id)).ToArray();
+
+    protected override void OnInitialized() { Example = Session.ExampleKey; SyncInputs(); }
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender) _files = await JS.InvokeAsync<IJSObjectReference>("import", "./files.js");
+    }
+
+    private void SyncInputs()
+    {
+        HorizonHours = Session.Working.HorizonHours;
+        RouteId = Session.Working.Routes.FirstOrDefault(x => x.Id == RouteId)?.Id ?? Session.Working.Routes.FirstOrDefault()?.Id ?? 0;
+        LoadSelectedRoute();
+        LocationId = Session.Working.Locations.FirstOrDefault(x => x.Id == LocationId)?.Id ?? Session.Working.Locations.FirstOrDefault()?.Id ?? 0;
+        LoadSelectedLocation();
+        ResourceLocationId = Session.Working.Locations.FirstOrDefault(x => x.Id == ResourceLocationId)?.Id ?? Session.Working.Locations.FirstOrDefault()?.Id ?? 0;
+        LoadSelectedInventory();
+        ShipId = Session.Working.Spacecraft.FirstOrDefault(x => x.Id == ShipId)?.Id ?? Session.Working.Spacecraft.FirstOrDefault()?.Id ?? 0;
+        LoadSelectedShip();
+        MissionId = Session.Working.Missions.FirstOrDefault(x => x.Id == MissionId)?.Id ?? Session.Working.Missions.FirstOrDefault()?.Id ?? 0;
+        LoadSelectedMission();
+        var common = CommonLocations;
+        CompareOrigin = common.FirstOrDefault(x => x.Id == CompareOrigin)?.Id ?? common.FirstOrDefault()?.Id ?? 0;
+        CompareDestination = common.FirstOrDefault(x => x.Id == CompareDestination)?.Id ?? common.Skip(1).FirstOrDefault()?.Id ?? CompareOrigin;
+        EventId = Session.Working.Events.FirstOrDefault(x => x.Id == EventId)?.Id ?? Session.Working.Events.FirstOrDefault()?.Id ?? 1;
+    }
+
+    private void LoadSelectedRoute()
+    {
+        var item = SelectedRoute;
+        if (item is null) { RouteId = 0; Distance = TravelTime = Fuel = 0; Available = false; return; }
+        RouteId = item.Id; Distance = item.Metrics.Distance; TravelTime = item.Metrics.TravelTimeHours;
+        Fuel = item.Metrics.FuelConsumption; Available = item.Metrics.IsAvailable;
+    }
+    private void LoadSelectedLocation()
+    {
+        var item = SelectedLocation;
+        if (item is null) { LocationId = 0; Population = 0; Importance = 0; return; }
+        LocationId = item.Id; Population = item.Population; Importance = item.StrategicImportance;
+    }
+    private void LoadSelectedInventory()
+    {
+        var location = Session.Working.Locations.FirstOrDefault(x => x.Id == ResourceLocationId);
+        if (location is null || location.Resources.Count == 0) { ResourceLocationId = location?.Id ?? 0; Stock = Storage = Production = Consumption = 0; return; }
+        if (!location.Resources.ContainsKey(ResourceType)) ResourceType = location.Resources.Keys.Order().First();
+        var item = location.Resources[ResourceType];
+        Stock = item.Stock; Storage = item.StorageCapacity; Production = item.ProductionPerHour; Consumption = item.ConsumptionPerHour;
+    }
+    private void LoadSelectedShip()
+    {
+        var item = SelectedShip;
+        if (item is null) { ShipId = 0; CargoCapacity = CurrentFuel = 0; return; }
+        ShipId = item.Id; CargoCapacity = item.CargoCapacity; CurrentFuel = item.CurrentFuel;
+    }
+    private void LoadSelectedMission()
+    {
+        var item = SelectedMission;
+        if (item is null) { MissionId = 0; MissionCargo = MissionDeadline = MissionPriority = 0; return; }
+        MissionId = item.Id; MissionCargo = item.CargoAmount; MissionDeadline = item.DeadlineHours; MissionPriority = item.Priority;
+    }
+
+    private async Task LoadExample()
+    {
+        if (Example == "custom") return;
+        if (Session.IsDirty && !await JS.InvokeAsync<bool>("confirm", "Load another example and discard this working scenario?")) return;
+        Session.LoadExample(Example); SyncInputs(); InvalidateComparison(); Notify("Example scenario loaded.");
+    }
+    private void ApplyRoute() => Safe(() => { var old = Session.Working.GetRoute(RouteId); Finish(Session.Workspace.UpdateRoute(new Route(old.Id, old.OriginId, old.DestinationId, new RouteMetrics(Distance, TravelTime, Fuel, old.Metrics.Risk, old.Metrics.MaximumCapacity, old.Metrics.Reliability, Available), old.IsWormhole))); });
+    private void ApplyLocation() => Safe(() => { var old = Session.Working.GetLocation(LocationId); Finish(Session.Workspace.UpdateLocation(new Location(old.Id, old.Name, old.Kind, old.Position, Population, old.TechnologyLevel, old.DefenseLevel, Importance, old.Resources.Values))); });
+    private void ApplyResource() => Safe(() => { var old = Session.Working.GetLocation(ResourceLocationId); var previous = old.Resources[ResourceType]; var updated = new ResourceInventory(ResourceType, Stock, Storage, Production, Consumption, previous.Importance, previous.IsAvailable); var resources = old.Resources.Values.Where(x => x.Type != ResourceType).Append(updated); Finish(Session.Workspace.UpdateLocation(new Location(old.Id, old.Name, old.Kind, old.Position, old.Population, old.TechnologyLevel, old.DefenseLevel, old.StrategicImportance, resources))); });
+    private void ApplyShip() => Safe(() => { var item = Session.Working.Spacecraft.First(x => x.Id == ShipId); Finish(Session.Workspace.UpdateSpacecraft(new Spacecraft(item.Id, item.Name, item.LocationId, CargoCapacity, item.FuelCapacity, CurrentFuel, item.Speed, item.AvailableAtHours, item.Reliability, item.OperatingCostPerHour, item.Capabilities))); });
+    private void ApplyMission() => Safe(() => { var item = Session.Working.Missions.First(x => x.Id == MissionId); Finish(Session.Workspace.UpdateMission(new Mission(item.Id, item.OriginId, item.DestinationId, item.CargoType, MissionCargo, MissionDeadline, MissionPriority, item.Importance, item.RequiredCapabilities, item.State))); });
+    private void Safe(Action action) { try { action(); } catch (Exception e) { Notify(e.Message, true); } }
+    private void AddRouteEvent() => Safe(() => { var route = Session.Working.GetRoute(RouteId); var metrics = new RouteMetrics(Distance, TravelTime, Fuel, route.Metrics.Risk, route.Metrics.MaximumCapacity, route.Metrics.Reliability, Available); var reason = Available ? RouteChangeReason.Restored : RouteChangeReason.Blocked; Finish(Session.Workspace.AddEvent(new RouteChangedEvent(EventId, EventAt, Severity, RouteId, reason, metrics))); });
+    private void RemoveEvent(int id) => Finish(Session.Workspace.RemoveEvent(id));
+    private async Task Reset() { if (await JS.InvokeAsync<bool>("confirm", "Reset the working scenario to its current baseline?")) Finish(Session.Workspace.Reset()); }
+    private async Task Promote() { if (await JS.InvokeAsync<bool>("confirm", "Replace the baseline with the current working scenario? This cannot be undone with Reset.")) Finish(Session.Workspace.CloneWorkingAsBaseline()); }
+    private void ChangeHorizon() => Finish(Session.Workspace.SetHorizon(HorizonHours));
+    private async Task Import(InputFileChangeEventArgs e)
+    {
+        try
+        {
+            await using var stream = e.File.OpenReadStream(5 * 1024 * 1024);
+            using var reader = new StreamReader(stream);
+            var snapshot = Engine.ParseScenario(await reader.ReadToEndAsync());
+            if (!await JS.InvokeAsync<bool>("confirm", $"Import '{snapshot.Name}' as the new baseline and working scenario? This replaces both current snapshots.")) return;
+            Session.LoadCustomScenario(snapshot); Example = "custom"; SyncInputs(); InvalidateComparison(); Notify("Imported scenario is now the clean baseline and working copy.");
+        }
+        catch (Exception ex) { Notify(ex.Message, true); }
+    }
+    private async Task Export() { try { await _files!.InvokeVoidAsync("download", "chronos-scenario.json", Engine.SerializeScenario(Session.Working)); Notify("Scenario JSON v1 exported."); } catch (Exception ex) { Notify(ex.Message, true); } }
+    private void Compare()
+    {
+        try
+        {
+            if (!CommonLocations.Any(x => x.Id == CompareOrigin) || !CommonLocations.Any(x => x.Id == CompareDestination))
+                throw new InvalidOperationException("Choose endpoints present in both baseline and working scenarios.");
+            Before = Engine.Route(Session.Baseline, CompareOrigin, CompareDestination, RouteMetric.Distance);
+            After = Engine.Route(Session.Working, CompareOrigin, CompareDestination, RouteMetric.Distance);
+            ComparisonRevision = Session.Revision; Session.RecordRun(After); Message = "Baseline and working results recomputed."; IsError = false;
+        }
+        catch (Exception e) { InvalidateComparison(); Notify(e.Message, true); }
+    }
+    private void InvalidateComparison() { Before = After = null; }
+    private void Finish(ScenarioEditResult result)
+    {
+        if (result.Succeeded) { Session.NotifyChanged(); InvalidateComparison(); SyncInputs(); Notify($"Edit accepted. Workspace revision {result.Revision}."); }
+        else Notify(result.Error ?? "Edit rejected.", true);
+    }
+    private void Notify(string text, bool error = false) { Message = text; IsError = error; }
+    public async ValueTask DisposeAsync() { if (_files is not null) await _files.DisposeAsync(); }
 }

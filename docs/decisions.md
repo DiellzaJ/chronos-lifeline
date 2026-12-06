@@ -10,6 +10,13 @@
 
 ## Phase 12 — web presentation layer
 
+### Parallel route rendering
+
+- Cytoscape receives renderer IDs prefixed by entity type (`node-` and `route-`) because location IDs and route IDs are independent model namespaces and can numerically collide. The original numeric IDs are kept separately in `locationId` / `routeId` and are used for selection callbacks and highlighting.
+- Routes are grouped by their unordered endpoint pair, sorted by stable route ID, and assigned centered lanes. Lane sign is converted from a canonical low-ID-to-high-ID direction into each route's own source-to-target orientation. This gives parallel and reverse-direction routes deterministic, non-overlapping `unbundled-bezier` control points while preserving target arrow direction. Projection is O(E log E) for E displayed edges; graph data and route algorithms are unchanged.
+- Labels include route ID and distance, follow their own curve, and receive a bounded lane-based screen offset. The offset limit prevents extreme displacement on dense groups; Cytoscape's minimum zoomed font size and high-contrast label background support legibility. Very dense graphs can still have label collisions, so the existing renderer cap and label toggle remain useful.
+- The highlight class is assigned by exact route ID. Active routes remain teal unless highlighted blue; blocked routes remain dashed red even when highlighted. Unit regression coverage checks stable lane assignments after input reordering, parallel and reverse lanes, exact-ID styling, blocked styling, route labels and renderer ID namespaces.
+
 ### Interactive graph creation
 
 - Scenario Studio adds locations and directed routes by cloning the current working graph, applying the existing `GalaxyGraph` insertion validation, constructing a fully validated candidate `ScenarioSnapshot`, and swapping only on success. Rejected additions leave the working snapshot, revision, baseline, and prior run untouched. A successful addition follows the workspace's normal revision and cache invalidation rules. Because candidate creation copies and validates the complete scenario, each add costs O(V+E+S+M+I+X) time and memory in addition to the browser form; this favors atomic edits and reuse of existing validators over in-place rollback logic.

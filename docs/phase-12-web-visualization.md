@@ -52,6 +52,12 @@ This browser walk is manual and is not represented as an automated browser test.
 
 Web-specific automated tests cover independent scoped sessions, a bounded graph projection with parallel directed route identity, real adapter routing, baseline-versus-working route results, scenario JSON round-trip and PULSE preview orchestration. The prior 241 tests remain intact.
 
+### Parallel directed routes
+
+The graph renderer now gives every parallel route in an unordered endpoint group its own stable, route-ID-ordered Cytoscape `unbundled-bezier` lane. Reverse-direction routes use the same canonical endpoint grouping but preserve their own source/target and target arrow. Route IDs are highlighted individually, so a shortest-path result containing Route 1 does not also color parallel Route 5; blocked routes retain red dashed styling. Each route label carries its ID and distance, follows the edge curve and receives a bounded lane offset. Nodes and routes use separate prefixed Cytoscape element IDs while preserving their model IDs for callbacks.
+
+For the reported scenario, the automated routing regression asserts Dijkstra returns route IDs `1, 11` with cost `5`. The graph projection regression asserts Routes 1 and 5 have separate stable curve distances and labels, Route 1 is highlighted alone, blocked highlighting remains red/dashed, and reverse edges occupy distinct physical lanes. In a real Chrome session during this fix, I also clicked the two separate rendered lanes and observed independent `Selected route 1` and `Selected route 5` feedback; Route Lab reported the expected Route 1 + 11 cost 5. The latest lane-label offset adjustment was covered by the projection regression, but a fresh full browser walk after that small adjustment could not be completed because the available Chrome window became stale (navigation changed the URL/title while leaving old page content displayed). The final browser evidence should therefore be read as manual interaction verification before that label-only adjustment, not as a complete fresh post-adjustment QA pass.
+
 Final verification for this phase:
 
 ```sh

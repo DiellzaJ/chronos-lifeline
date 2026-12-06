@@ -148,6 +148,30 @@ public sealed class Phase12WebTests
     }
 
     [Fact]
+    public void ParallelRouteVisualizationProjectionKeepsExactDijkstraRouteIdentity()
+    {
+        var graphData = new GalaxyGraph();
+        graphData.AddLocation(new Location(2, "Haven", LocationKind.Colony, new(2, 0, 0), 10, 1, 0, 1, []));
+        graphData.AddLocation(new Location(3, "Frontier", LocationKind.Planet, new(3, 0, 0), 10, 1, 0, 1, []));
+        graphData.AddLocation(new Location(4, "New Colony", LocationKind.Colony, new(4, 0, 0), 10, 1, 0, 1, []));
+        graphData.AddRoute(new Route(1, 4, 2, new(2, 2, 1, 0, 20, 1)));
+        graphData.AddRoute(new Route(5, 4, 2, new(3, 3, 1, 0, 20, 1)));
+        graphData.AddRoute(new Route(11, 2, 3, new(3, 3, 1, 0, 20, 1)));
+        var snapshot = new ScenarioSnapshot("parallel-route-visualization", 1, graphData,
+            Array.Empty<Spacecraft>(), Array.Empty<Mission>(), Array.Empty<Infrastructure>(),
+            Array.Empty<DynamicEvent>(), 24);
+
+        var result = RouteLabRun.Execute(snapshot, 4, 3, RouteMetric.Distance, RouteLabAlgorithm.Dijkstra);
+        var projection = GalaxyGraphProjection.Create(snapshot);
+        var parallelRoutes = projection.Edges.Where(x => x.Source == 4 && x.Target == 2).ToArray();
+
+        Assert.Equal(new[] { 1, 11 }, result.Result.RouteIds);
+        Assert.Equal(5d, result.Result.TotalCost);
+        Assert.Equal(new[] { 1, 5 }, parallelRoutes.Select(x => x.Id));
+        Assert.Equal(new[] { 2d, 3d }, parallelRoutes.Select(x => x.Distance));
+    }
+
+    [Fact]
     public void WebRoutingAdapterReturnsExistingAlgorithmResult()
     {
         var session = new ScenarioSession();

@@ -1,6 +1,8 @@
 using Chronos.Algorithms.Routing;
 using Chronos.Core.Domain;
+using Chronos.Algorithms.Simulation;
 using Chronos.Evaluation.Scenarios;
+using Chronos.Evaluation.Planning;
 using Chronos.Pulse;
 
 namespace Chronos.Web.Services;
@@ -16,6 +18,10 @@ public sealed class ChronosWebService(ScenarioSession session)
     public object Schedule(ScenarioSnapshot s) => ScenarioExecutionService.Schedule(s);
     public object Infrastructure(ScenarioSnapshot s, double budget) => ScenarioExecutionService.Infrastructure(s, budget);
     public object Simulate(ScenarioSnapshot s) => ScenarioExecutionService.Simulate(s);
+    public AutonomousOperationsResult RunAutonomous(ScenarioSnapshot snapshot,
+        AutonomousOperationsOptions options, ISimulationReplanningStrategy strategy,
+        CancellationToken cancellationToken = default) =>
+        AutonomousOperationsService.Run(snapshot, options, cancellationToken, strategy);
     public PulseRepairResult Pulse(ScenarioSnapshot s, int eventId) => ScenarioExecutionService.PulsePreview(s, eventId);
     public ScenarioSnapshot ParseScenario(string json) => ScenarioJson.Parse(json);
     public string SerializeScenario(ScenarioSnapshot snapshot) => ScenarioJson.SerializeText(snapshot);

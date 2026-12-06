@@ -66,13 +66,13 @@ public static class ScenarioExamples
         graph.AddRoute(primary);
         graph.AddRoute(new Route(11, 2, 3, new(3, 2, 1, 0.02, 20, 0.99)));
         graph.AddRoute(new Route(12, 1, 3, new(8, 20, 6, 0.10, 20, 0.90)));
-        graph.AddRoute(new Route(13, 1, 2, new(3, 1, 1.5, 0.01, 20, 0.98)));
+        graph.AddRoute(new Route(13, 1, 2, new(2, 2, 3, 0.08, 20, 0.95)));
         var ship = new Spacecraft(1, "Lifeline", 1, 20, 30, 30, 1, 0, 0.99, 1);
         var farm = new Infrastructure(1, "Frontier hydroponics", 3, InfrastructureKind.Farm,
             40, 8, 0, 0, 2, new Dictionary<ResourceType, double> { [ResourceType.Food] = 3 });
-        // Dispatch begins at time 0; the route closure at 0.01 hours demonstrates that an
-        // already in-flight mission continues while the live graph changes for future work.
-        var block = new RouteChangedEvent(1, 0.01, 1, primary.Id, RouteChangeReason.Blocked,
+        // The event is ordered before the time-0 dispatch. PULSE must repair the assigned
+        // but not-yet-dispatched rescue via parallel route 13 and route 11.
+        var block = new RouteChangedEvent(1, 0, 1, primary.Id, RouteChangeReason.Blocked,
             primary.Metrics.WithAvailability(false));
         return new ScenarioSnapshot("Autonomous food rescue", 13, graph, [ship], [], [farm], [block], 12);
     }

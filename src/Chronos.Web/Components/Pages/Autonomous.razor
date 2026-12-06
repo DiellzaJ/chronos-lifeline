@@ -1,0 +1,397 @@
+@page "/autonomous"
+@implements IDisposable
+@using Chronos.Evaluation.Planning
+@inject ChronosWebService Engine
+@inject ScenarioSession Session
+
+<PageTitle>Autonomous Operations · Chronos Lifeline</PageTitle>
+<div class="page-head">
+    <div>
+        <span class="eyebrow">FORECAST → EXECUTION / INTEGRATED PLANNER</span>
+        <h2>Autonomous Operations</h2>
+        <p>Run existing planning algorithms together against one captured scenario snapshot.</p>
+    </div>
+    <span class="status-tag">@SelectedScenario.Name · @SelectedScenario.LocationCount locations · @SelectedScenario.RouteCount routes</span>
+</div>
+
+<section class="intro-strip autonomous-intro">
+    <span class="intro-icon">✦</span>
+    <div>
+        <b>One working snapshot, real stages</b>
+        <p>Choose the current Scenario Studio working copy or an example. Forecasting, resource allocation, supply-mission proposals, scheduling, infrastructure recommendations and chronological simulation use the same captured inputs. Infrastructure choices are recommendations and are not applied to the simulation.</p>
+        <a class="quick-link" href="/scenario"><span>▦</span><b>Open Scenario Studio</b><small>Import JSON or edit the working galaxy before running this pipeline.</small><em>→</em></a>
+    </div>
+</section>
+
+<section class="panel autonomous-controls">
+    <div class="section-title">
+        <div><span class="eyebrow">INPUT SNAPSHOT</span><h3>Configure a run</h3></div>
+        <span class="status-tag">Working revision @Session.Revision</span>
+    </div>
+    <div class="field-grid">
+        <label class="field">Scenario snapshot
+            <select @bind="ScenarioSelection" @bind:after="ScenarioSelected" disabled="@Busy">
+                <option value="working">Current working copy · @Session.Working.Name</option>
+                @foreach (var example in Session.Examples.OrderBy(item => item.Key, StringComparer.Ordinal))
+                {
+                    <option value="@example.Key">Example · @example.Value.Name (@example.Key)</option>
+                }
+            </select>
+        </label>
+        <label class="field">Planning horizon · hours
+            <input type="number" min="0" step="1" @bind="HorizonHours" @bind:after="OptionsChanged" disabled="@Busy" />
+        </label>
+        <label class="field">Replanning strategy
+            <select @bind="StrategySelection" @bind:after="PersistStrategy" disabled="@Busy">
+                <option value="global-baseline">Global Baseline · first feasible</option>
+                <option value="full-improved">Full Improved · bounded order search</option>
+                <option value="pulse-fallback">PULSE with global fallback</option>
+            </select>
+        </label>
+        <label class="field">Safety stock · resource units
+            <input type="number" min="0" step="any" @bind="SafetyStock" @bind:after="OptionsChanged" disabled="@Busy" />
+        </label>
+        <label class="field">Forecast lead time · hours
+            <input type="number" min="0" step="any" @bind="LeadTimeHours" @bind:after="OptionsChanged" disabled="@Busy" />
+        </label>
+        <label class="field">Delivery delay buffer · hours
+            <input type="number" min="0" step="any" @bind="DelayBufferHours" @bind:after="OptionsChanged" disabled="@Busy" />
+        </label>
+        <label class="field">Production loss stress · 0–1
+            <input type="number" min="0" max="1" step="0.01" @bind="ProductionLossFraction" @bind:after="OptionsChanged" disabled="@Busy" />
+        </label>
+        <label class="field">Consumption increase stress · fraction
+            <input type="number" min="0" step="0.01" @bind="ConsumptionIncreaseFraction" @bind:after="OptionsChanged" disabled="@Busy" />
+        </label>
+        <label class="field">Allocation quantity quantum
+            <input type="number" min="0.000001" step="any" @bind="QuantityQuantum" @bind:after="OptionsChanged" disabled="@Busy" />
+        </label>
+        <label class="field">Maximum generated missions
+            <input type="number" min="1" step="1" @bind="MaximumGeneratedMissions" @bind:after="OptionsChanged" disabled="@Busy" />
+        </label>
+        <label class="field">Infrastructure budget · credits
+            <input type="number" min="0" step="any" @bind="InfrastructureBudget" @bind:after="OptionsChanged" disabled="@Busy" />
+        </label>
+        <label class="field">Infrastructure budget quantum · credits
+            <input type="number" min="0.000001" step="any" @bind="InfrastructureBudgetQuantum" @bind:after="OptionsChanged" disabled="@Busy" />
+        </label>
+    </div>
+    <div class="toolbar">
+        <button class="btn primary" @onclick="Run" disabled="@Busy">@(Busy ? "Running pipeline…" : "Run Autonomous Operations")</button>
+        <button class="btn" @onclick="Compare" disabled="@Busy">Compare all strategies</button>
+        <span class="subtle">Compare runs each strategy on the same captured snapshot and options. It does not change the working scenario.</span>
+    </div>
+    <ActionFeedback State="Feedback" />
+</section>
+
+<section class="panel autonomous-workflow">
+    <span class="eyebrow">EXECUTION FLOW</span>
+    <ol class="autonomous-steps">
+        <li><b>01</b><span>Forecast</span></li><li><b>02</b><span>Allocation</span></li>
+        <li><b>03</b><span>Supply missions</span></li><li><b>04</b><span>Scheduling</span></li>
+        <li><b>05</b><span>Simulation</span></li><li class="event-step"><b>06</b><span>Event replanning</span><small>Only when an event calls for it</small></li>
+        <li><b>07</b><span>Outcomes</span></li>
+    </ol>
+</section>
+
+@if (Result is { } result)
+{
+    <div class="autonomous-result-head">
+        <div><span class="eyebrow">COMPLETED RUN</span><h3>@result.ScenarioName</h3></div>
+        <span class="status-tag">@result.Simulation.ReplanningStrategy · snapshot rev @ResultGraphRevision · session rev @ResultSessionRevision</span>
+    </div>
+    <div class="metric-grid autonomous-metrics">
+        <Metric Label="PREDICTED SHORTAGES" Value="@result.CriticalShortages.Count" Icon="△" Tone="amber" />
+        <Metric Label="SUPPLY MISSIONS PROPOSED" Value="@result.SupplyMissions.Count" Icon="✚" Tone="teal" />
+        <Metric Label="SUPPLY MISSIONS COMPLETED" Value="@CompletedSupplyCount(result)" Icon="✓" Tone="teal" />
+        <Metric Label="REMAINING SHORTAGE" Value="@result.Simulation.Statistics.ResourceShortageUnits.ToString("0.###")" Icon="!" Tone="amber" />
+        <Metric Label="CIVILIZATION QUALITY INDEX" Value="@result.Simulation.Score.Total.ToString("0.##")" Icon="◈" />
+        <Metric Label="PULSE LOCAL REPAIRS" Value="@result.Simulation.ReplanningSummary.LocalizedRepairs" Icon="✳" Tone="teal" />
+        <Metric Label="GLOBAL REPLANS / FALLBACKS" Value="@($"{result.Simulation.ReplanningSummary.FullReplans} / {result.Simulation.ReplanningSummary.Fallbacks}")" Icon="↻" />
+        <Metric Label="DISPATCHED DISTANCE / FUEL" Value="@($"{result.Simulation.TransportTotals.Distance:0.##} / {result.Simulation.TransportTotals.Fuel:0.##}")" Icon="⌁" />
+    </div>
+
+    <div class="overview-grid autonomous-grid">
+        <section class="panel">
+            <span class="eyebrow">01 · FORECAST</span><h3>Predicted critical needs</h3>
+            @if (result.CriticalShortages.Count == 0)
+            { <div class="notice">No shortage requirement was predicted under these deterministic forecast assumptions.</div> }
+            else
+            {
+                <div class="table-wrap"><table class="data-table"><thead><tr><th>Location</th><th>Resource</th><th>Projected unmet</th><th>Stockout hour</th><th>Dispatch deadline</th></tr></thead><tbody>
+                @foreach (var key in result.CriticalShortages)
+                {
+                    var forecast = result.Forecasts[key];
+                    <tr><td>@key.LocationId · @result.Simulation.Galaxy.GetLocation(key.LocationId).Name</td><td>@key.Resource</td><td>@forecast.Projection.UnmetDemand.ToString("0.###")</td><td>@(forecast.StockoutAtHours?.ToString("0.##") ?? "—")</td><td>@(forecast.DeliveryDeadlineHours?.ToString("0.##") ?? "—")</td></tr>
+                }
+                </tbody></table></div>
+            }
+        </section>
+        <section class="panel">
+            <span class="eyebrow">02 · RESOURCE ALLOCATION</span><h3>Flow proposals</h3>
+            @if (result.Allocations.Count == 0)
+            { <div class="notice">No resource type had a modeled allocation network.</div> }
+            else
+            {
+                <div class="table-wrap"><table class="data-table"><thead><tr><th>Resource</th><th>Exported</th><th>Received</th><th>Unmet</th><th>Transport cost</th><th>Flow routes</th></tr></thead><tbody>
+                @foreach (var allocation in result.Allocations)
+                {
+                    <tr><td>@allocation.Network.Resource</td><td>@allocation.Exports.Sum(item => item.Quantity).ToString("0.###")</td><td>@allocation.Receipts.Sum(item => item.ReceivedUnits * allocation.Network.Policy.QuantityQuantum).ToString("0.###")</td><td>@allocation.Receipts.Sum(item => item.UnmetQuantity).ToString("0.###")</td><td>@allocation.TransportationCostTicks</td><td>@(string.Join(", ", allocation.RouteFlows.Select(item => $"{item.RouteId} × {item.Quantity:0.###}")))</td></tr>
+                }
+                </tbody></table></div>
+            }
+            @if (result.UnconvertedAllocations.Count > 0)
+            {
+                <h4>Allocation proposals without a transport mission</h4>
+                <div class="card-list">@foreach (var item in result.UnconvertedAllocations){<div class="event-card"><b>@item.Resource · @item.SourceLocationId → @item.DestinationLocationId · @item.Quantity units · @item.Issue</b><small>@item.Explanation</small></div>}</div>
+            }
+        </section>
+    </div>
+
+    <section class="panel autonomous-section">
+        <span class="eyebrow">03–04 · MISSION GENERATION AND SCHEDULING</span><h3>Supply mission lifecycle</h3>
+        @if (result.SupplyMissions.Count == 0)
+        { <div class="notice">No supply mission was proposed. Existing scenario missions, if any, remain listed in the simulation outcomes.</div> }
+        else
+        {
+            <div class="table-wrap"><table class="data-table"><thead><tr><th>Mission</th><th>From → to</th><th>Cargo / deadline</th><th>Proposed flow</th><th>Schedule / route IDs</th><th>Execution status</th></tr></thead><tbody>
+            @foreach (var proposal in result.SupplyMissions)
+            {
+                var assignment = result.Scheduling.Improved.Assignments.FirstOrDefault(item => item.Mission.Id == proposal.Mission.Id);
+                var simMission = result.Simulation.Missions.FirstOrDefault(item => item.Id == proposal.Mission.Id);
+                var unscheduled = result.UnscheduledGeneratedMissions.FirstOrDefault(item => item.Mission.Id == proposal.Mission.Id);
+                var state = SupplyStatus(result, proposal.Mission.Id, assignment, simMission);
+                <tr><td>@proposal.Mission.Id · priority @proposal.Mission.Priority</td><td>@proposal.Mission.OriginId → @proposal.Mission.DestinationId</td><td>@proposal.Mission.CargoAmount @proposal.Mission.CargoType · by @proposal.Mission.DeadlineHours h</td><td>@string.Join(" → ", proposal.Provenance.ProposedRouteIds)</td><td>@(assignment is null ? "Unscheduled" : $"ship {assignment.SpacecraftId} · {string.Join(" → ", assignment.DeliveryLeg.RouteIds)}")</td><td><span class="status-pill @(state is "Completed" ? "good" : state is "Failed" or "Unscheduled" ? "warn" : "")">@state</span>@if (unscheduled.Mission is not null){<small class="autonomous-reason">@unscheduled.Reason</small>}</td></tr>
+            }
+            </tbody></table></div>
+        }
+        <p class="subtle">Proposed allocation flow is not an executed shipment. Only simulation dispatch and arrival update inventories; an unscheduled or failed mission does not deliver cargo.</p>
+    </section>
+
+    <div class="overview-grid autonomous-grid">
+        <section class="panel">
+            <span class="eyebrow">05 · SIMULATION OUTCOMES</span><h3>Execution result</h3>
+            <div class="status-rows">
+                <div><span>Scheduled events processed</span><b>@result.Simulation.Statistics.DynamicEventsHandled</b></div>
+                <div><span>Missions dispatched / completed / failed</span><b>@result.Simulation.Statistics.MissionsDispatched / @result.Simulation.Statistics.MissionsCompleted / @result.Simulation.Statistics.MissionsFailed</b></div>
+                <div><span>Resource shortage / waste</span><b>@result.Simulation.Statistics.ResourceShortageUnits.ToString("0.###") / @result.Simulation.Statistics.ResourceWasteUnits.ToString("0.###")</b></div>
+                <div><span>Distance / travel hours</span><b>@result.Simulation.TransportTotals.Distance.ToString("0.###") / @result.Simulation.TransportTotals.TravelTimeHours.ToString("0.###")</b></div>
+                <div><span>Fuel / route risk exposure</span><b>@result.Simulation.TransportTotals.Fuel.ToString("0.###") / @result.Simulation.TransportTotals.RiskExposure.ToString("0.####")</b></div>
+                <div><span>Operating cost · modeled credits</span><b>@result.Simulation.TransportTotals.OperatingCostCredits.ToString("0.###")</b></div>
+                <div><span>Single-run elapsed time</span><b>@result.Simulation.Statistics.Elapsed.TotalMilliseconds.ToString("0.###") ms</b></div>
+            </div>
+            <h4>Quality-index components</h4>
+            <div class="status-rows"><div><span>Population survival</span><b>@result.Simulation.Score.PopulationSurvival.ToString("0.###")</b></div><div><span>Resource security</span><b>@result.Simulation.Score.ResourceSecurity.ToString("0.###")</b></div><div><span>Mission completion</span><b>@result.Simulation.Score.MissionCompletion.ToString("0.###")</b></div><div><span>Reliability</span><b>@result.Simulation.Score.Reliability.ToString("0.###")</b></div></div>
+            <div class="notice">The 0–100 quality index excludes runtime, memory, fuel, risk and shortage penalties. See the score model review; this is not the professor’s final competition score.</div>
+        </section>
+        <section class="panel">
+            <span class="eyebrow">06 · EVENT-TRIGGERED REPLANNING</span><h3>PULSE and global decisions</h3>
+            @if (result.Simulation.ReplanningDiagnostics.Count == 0)
+            { <div class="notice">No replanning decision was emitted.</div> }
+            else
+            {
+                <div class="table-wrap"><table class="data-table"><thead><tr><th>When</th><th>Event</th><th>Strategy action</th><th>Affected / preserved / changed</th><th>Feasible</th><th>Fallback</th></tr></thead><tbody>
+                @foreach (var diagnostic in result.Simulation.ReplanningDiagnostics)
+                {
+                    <tr><td>@diagnostic.AtHours h</td><td>@diagnostic.EventType@(diagnostic.EventId is int id ? $" · {id}" : " · initial")</td><td>@(diagnostic.UsedLocalizedRepair ? "Localized repair" : diagnostic.UsedFullReplan ? "Full replan" : "No plan change")</td><td>@diagnostic.AffectedMissions / @diagnostic.PreservedMissions / @diagnostic.ChangedMissions</td><td>@(diagnostic.Feasible ? "Yes" : "No")</td><td>@(diagnostic.FallbackReason ?? "—")</td></tr>
+                }
+                </tbody></table></div>
+            }
+            <h4>Scheduled dynamic events</h4>
+            @if (SelectedScenario.Events.Count == 0){<div class="notice">This snapshot has no dynamic events.</div>}
+            else{<div class="card-list">@foreach(var item in SelectedScenario.Events){<div class="event-card"><b>@item.OccursAtHours h · @item.GetType().Name · event @item.Id</b><small>Severity @item.Severity · event input, not an initial-state edit</small></div>}</div>}
+        </section>
+    </div>
+
+    <section class="panel autonomous-section">
+        <span class="eyebrow">07 · INFRASTRUCTURE RECOMMENDATIONS</span><h3>Budgeted recommendations</h3>
+        <div class="status-rows"><div><span>Budget units / reserved credits</span><b>@result.InfrastructureRecommendations.BudgetUnits / @result.InfrastructureRecommendations.ReservedBudgetCeilingCredits.ToString("0.##")</b></div><div><span>Dynamic-programming benefit</span><b>@result.InfrastructureRecommendations.DynamicProgramming.TotalBenefitPoints.ToString("0.###") · @result.InfrastructureRecommendations.DynamicProgramming.Selections.Count selected</b></div><div><span>Greedy benefit</span><b>@result.InfrastructureRecommendations.GreedyBaseline.TotalBenefitPoints.ToString("0.###") · @result.InfrastructureRecommendations.GreedyBaseline.Selections.Count selected</b></div></div>
+        @if (result.InfrastructureRecommendations.DynamicProgramming.Selections.Count > 0){<div class="table-wrap"><table class="data-table"><thead><tr><th>Facility</th><th>Location</th><th>Cost</th><th>Benefit</th><th>Complete hour</th></tr></thead><tbody>@foreach(var selected in result.InfrastructureRecommendations.DynamicProgramming.Selections){<tr><td>@selected.Option.Name</td><td>@selected.Option.LocationId</td><td>@selected.Option.ConstructionCost</td><td>@selected.BenefitPoints.ToString("0.###")</td><td>@selected.CompletionHours</td></tr>}</tbody></table></div>}
+        <p class="subtle">Recommendations are shown from the planner output only. Construction is not applied to the galaxy or simulation.</p>
+    </section>
+}
+
+@if (Comparisons is { Count: > 0 } comparisons)
+{
+    <section class="panel autonomous-section">
+        <span class="eyebrow">SAME-SNAPSHOT STRATEGY COMPARISON</span><h3>Actual run outcomes · graph revision @ResultGraphRevision · session revision @ResultSessionRevision</h3>
+        <div class="table-wrap"><table class="data-table"><thead><tr><th>Strategy</th><th>Completed supply</th><th>Shortage</th><th>Failed missions</th><th>Full replans</th><th>PULSE repairs</th><th>Fallbacks</th><th>Quality index</th><th>Elapsed · single run</th></tr></thead><tbody>
+        @foreach (var item in comparisons)
+        {
+            <tr><td>@item.Simulation.ReplanningStrategy</td><td>@CompletedSupplyCount(item)</td><td>@item.Simulation.Statistics.ResourceShortageUnits.ToString("0.###")</td><td>@item.Simulation.Statistics.MissionsFailed</td><td>@item.Simulation.ReplanningSummary.FullReplans</td><td>@item.Simulation.ReplanningSummary.LocalizedRepairs</td><td>@item.Simulation.ReplanningSummary.Fallbacks</td><td>@item.Simulation.Score.Total.ToString("0.##")</td><td>@item.Simulation.Statistics.Elapsed.TotalMilliseconds.ToString("0.###") ms</td></tr>
+        }
+        </tbody></table></div>
+        <p class="subtle">These are three complete single runs, not repeated performance measurements. Use the Evaluation CLI for warmups, repetitions and managed-allocation measurements.</p>
+    </section>
+}
+
+@code {
+    private string ScenarioSelection = "working";
+    private string StrategySelection = "global-baseline";
+    private double HorizonHours = 48;
+    private double SafetyStock;
+    private double LeadTimeHours;
+    private double DelayBufferHours;
+    private double ProductionLossFraction;
+    private double ConsumptionIncreaseFraction;
+    private double QuantityQuantum = 1;
+    private int MaximumGeneratedMissions = 10_000;
+    private double InfrastructureBudget;
+    private double InfrastructureBudgetQuantum = 10;
+    private AutonomousOperationsResult? Result;
+    private IReadOnlyList<AutonomousOperationsResult>? Comparisons;
+    private ActionFeedbackState? Feedback;
+    private bool Busy;
+    private long ResultGraphRevision;
+    private long ResultSessionRevision;
+
+    private ScenarioSnapshot SelectedScenario => ScenarioSelection == "working"
+        ? Session.Working : Session.Examples.GetValueOrDefault(ScenarioSelection) ?? Session.Working;
+
+    protected override void OnInitialized()
+    {
+        StrategySelection = Session.AutonomousStrategy;
+        HorizonHours = SelectedScenario.HorizonHours;
+        Session.ScenarioChanged += ScenarioChanged;
+    }
+
+    private void PersistStrategy()
+    {
+        Session.SetAutonomousStrategy(StrategySelection);
+        OptionsChanged();
+    }
+
+    private void ScenarioSelected()
+    {
+        HorizonHours = SelectedScenario.HorizonHours;
+        ClearResults("Scenario selection changed. Run again using the selected snapshot.");
+    }
+
+    private void OptionsChanged() => ClearResults("Planning options changed. Run again to refresh the results.");
+
+    private void ScenarioChanged()
+    {
+        if (ScenarioSelection == "working") HorizonHours = Session.Working.HorizonHours;
+        ClearResults("The working scenario changed. Previous results were cleared.");
+        _ = InvokeAsync(StateHasChanged);
+    }
+
+    private void ClearResults(string message)
+    {
+        var hadResults = Result is not null || Comparisons is not null;
+        Result = null;
+        Comparisons = null;
+        if (hadResults)
+            Feedback = new(ActionFeedbackStatus.Warning, "Results cleared", message,
+                SelectedScenario.Name, Session.Revision);
+    }
+
+    private ScenarioSnapshot CaptureSnapshot() => SelectedScenario.With(horizonHours: HorizonHours);
+
+    private AutonomousOperationsOptions CaptureOptions() => new(
+        new ForecastPolicy(HorizonHours, LeadTimeHours, DelayBufferHours, SafetyStock,
+            ProductionLossFraction, ConsumptionIncreaseFraction),
+        quantityQuantum: QuantityQuantum,
+        infrastructureBudgetCredits: InfrastructureBudget,
+        infrastructureBudgetQuantumCredits: InfrastructureBudgetQuantum,
+        maximumGeneratedMissions: MaximumGeneratedMissions);
+
+    private ISimulationReplanningStrategy CaptureStrategy() => StrategySelection switch
+    {
+        "full-improved" => new FullImprovedReplanningStrategy(),
+        "pulse-fallback" => new PulseSimulationReplanningStrategy(),
+        _ => new GlobalBaselineReplanningStrategy()
+    };
+
+    private string InputsLabel => $"{StrategySelection} · horizon {HorizonHours} h · safety stock {SafetyStock} · lead/buffer {LeadTimeHours}/{DelayBufferHours} h · {MaximumGeneratedMissions} mission limit";
+
+    private async Task Run()
+    {
+        if (Busy) return;
+        Busy = true;
+        var snapshot = SelectedScenario;
+        var sessionRevision = Session.Revision;
+        try
+        {
+            var captured = CaptureSnapshot();
+            var options = CaptureOptions();
+            var strategy = CaptureStrategy();
+            Feedback = ActionFeedbackState.Running("Autonomous Operations", captured.Name,
+                sessionRevision, InputsLabel);
+            await InvokeAsync(StateHasChanged);
+            Result = await Task.Run(() => Engine.RunAutonomous(captured, options, strategy));
+            ResultGraphRevision = captured.GraphRevision;
+            ResultSessionRevision = sessionRevision;
+            Comparisons = null;
+            Session.RecordRun(Result);
+            Feedback = ActionFeedbackState.Success("Autonomous Operations",
+                $"Pipeline completed: {Result.SupplyMissions.Count} supply missions proposed, {Result.Simulation.Statistics.MissionsCompleted} missions completed, and {Result.Simulation.Statistics.ResourceShortageUnits:0.###} shortage units recorded. This reports execution; it does not imply every predicted need was met.",
+                captured.Name, sessionRevision, InputsLabel, Result.Simulation.Statistics.Elapsed);
+        }
+        catch (Exception error)
+        {
+            Result = null;
+            Comparisons = null;
+            Feedback = ActionFeedbackState.Failure("Autonomous Operations", error.Message,
+                snapshot.Name, sessionRevision, InputsLabel);
+        }
+        finally { Busy = false; }
+    }
+
+    private async Task Compare()
+    {
+        if (Busy) return;
+        Busy = true;
+        var snapshot = SelectedScenario;
+        var sessionRevision = Session.Revision;
+        try
+        {
+            var captured = CaptureSnapshot();
+            var options = CaptureOptions();
+            var strategies = new ISimulationReplanningStrategy[]
+            {
+                new GlobalBaselineReplanningStrategy(),
+                new FullImprovedReplanningStrategy(),
+                new PulseSimulationReplanningStrategy()
+            };
+            Feedback = ActionFeedbackState.Running("Strategy comparison", captured.Name,
+                sessionRevision, $"same snapshot · {captured.LocationCount} locations · {captured.RouteCount} routes");
+            await InvokeAsync(StateHasChanged);
+            Comparisons = await Task.Run(() => strategies.Select(strategy =>
+                Engine.RunAutonomous(captured, options, strategy)).ToArray());
+            Result = null;
+            ResultGraphRevision = captured.GraphRevision;
+            ResultSessionRevision = sessionRevision;
+            Session.RecordRun(Comparisons[0]);
+            Feedback = ActionFeedbackState.Success("Strategy comparison",
+                "All three strategies completed against one captured snapshot. Compare their actual mission, shortage, repair, fallback and score outcomes below.",
+                captured.Name, sessionRevision, $"Global Baseline · Full Improved · PULSE with fallback");
+        }
+        catch (Exception error)
+        {
+            Comparisons = null;
+            Result = null;
+            Feedback = ActionFeedbackState.Failure("Strategy comparison", error.Message,
+                snapshot.Name, sessionRevision, InputsLabel);
+        }
+        finally { Busy = false; }
+    }
+
+    private static int CompletedSupplyCount(AutonomousOperationsResult result)
+    {
+        var generated = result.SupplyMissions.Select(item => item.Mission.Id).ToHashSet();
+        return result.Simulation.Missions.Count(item => generated.Contains(item.Id) && item.State == MissionState.Completed);
+    }
+
+    private static string SupplyStatus(AutonomousOperationsResult result, int missionId,
+        MissionAssignment? assignment, Mission? mission)
+    {
+        if (mission?.State == MissionState.Completed) return "Completed";
+        if (mission?.State == MissionState.Failed) return "Failed";
+        if (mission?.State == MissionState.InTransit) return "Dispatched";
+        if (result.UnscheduledGeneratedMissions.Any(item => item.Mission.Id == missionId)) return "Unscheduled";
+        return assignment is null ? "Proposed" : "Scheduled";
+    }
+
+    public void Dispose() => Session.ScenarioChanged -= ScenarioChanged;
+}

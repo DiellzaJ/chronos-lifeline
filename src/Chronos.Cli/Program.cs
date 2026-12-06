@@ -2,6 +2,25 @@ using System.Globalization;
 using Chronos.Algorithms.Routing;
 using Chronos.Core.Examples;
 using Chronos.Core.Domain;
+using Chronos.Evaluation.Scenarios;
+
+if (args.Length > 0 && (args[0] is "--help" or "-h" or "help"))
+{
+    Usage();
+    return 0;
+}
+if (args.Length > 0 && args[0] == "interactive")
+    return args.Length == 1 ? InteractiveScenarioConsole.Run(Console.In, Console.Out) : Usage();
+if (args.Length > 0 && args[0] == "scenario-validate")
+    return args.Length == 2 ? ValidateScenario(args[1]) : Usage();
+if (args.Length > 0 && args[0] == "scenario-run")
+    return RunScenarioFile(args);
+if (args.Length > 0 && args[0] == "pulse-preview")
+    return PulsePreviewFile(args);
+if (args.Length > 0 && args[0] == "import-route-dataset")
+    return ImportRouteDataset(args);
+if (args.Length > 0 && args[0] == "scenario-export-examples")
+    return ExportScenarioExamples(args);
 
 if (args.Length > 0 && args[0] is "route" or "route-astar")
     return RunRoute(args);
@@ -131,6 +150,12 @@ static int RunForecast(string[] arguments)
 static int Usage()
 {
     Console.Error.WriteLine("Usage: Chronos.Cli [example]");
+    Console.Error.WriteLine("       Chronos.Cli interactive");
+    Console.Error.WriteLine("       Chronos.Cli scenario-validate <scenario.json>");
+    Console.Error.WriteLine("       Chronos.Cli scenario-run <scenario.json> --mode <route|forecast|allocate|schedule|infrastructure|simulate> [arguments]");
+    Console.Error.WriteLine("       Chronos.Cli pulse-preview <scenario.json> <event-id> (separate from simulation)");
+    Console.Error.WriteLine("       Chronos.Cli import-route-dataset <route-query.json> <scenario.json>");
+    Console.Error.WriteLine("       Chronos.Cli scenario-export-examples <directory>");
     Console.Error.WriteLine("       Chronos.Cli route <origin-id> <destination-id> <distance|time|fuel>");
     Console.Error.WriteLine("       Chronos.Cli route-astar <origin-id> <destination-id> <distance|time|fuel>");
     Console.Error.WriteLine("       Chronos.Cli route-options [cargo|emergency]");
@@ -149,8 +174,77 @@ static int Usage()
     Console.Error.WriteLine("       Chronos.Cli pulse-benchmark [repetitions]");
     Console.Error.WriteLine("       Chronos.Cli schedule-benchmark [tier] [repetitions] [seed] [improvement-attempts]");
     Console.Error.WriteLine("       Resources: food, water, energy, fuel, medicine, rare-minerals, construction-materials");
-    Console.Error.WriteLine("Commands use built-in example galaxies.");
+    Console.Error.WriteLine("Legacy demonstration commands use the deterministic example; scenario commands load explicit JSON input.");
     return 1;
+}
+
+static int ValidateScenario(string path)
+{
+    try
+    {
+        var scenario = ScenarioJson.Load(path);
+        Console.WriteLine($"Valid scenario v1 '{scenario.Name}': {scenario.LocationCount} locations, {scenario.RouteCount} routes, " +
+            $"{scenario.Spacecraft.Count} ships, {scenario.Missions.Count} missions, {scenario.Infrastructure.Count} infrastructure options, {scenario.Events.Count} events; horizon {scenario.HorizonHours:G17} hours.");
+        return 0;
+    }
+    catch (Exception exception) when (exception is ArgumentException or IOException or UnauthorizedAccessException or
+        System.Text.Json.JsonException or InvalidDataException or KeyNotFoundException or InvalidOperationException)
+    { Console.Error.WriteLine(exception.Message); return 1; }
+}
+
+static int RunScenarioFile(string[] arguments)
+{
+    if (arguments.Length < 4 || arguments[2] != "--mode") return Usage();
+    return InteractiveScenarioConsole.RunFile(arguments[1], arguments[3], arguments.Skip(4).ToArray(), Console.Out);
+}
+
+static int PulsePreviewFile(string[] arguments)
+{
+    if (arguments.Length != 3 || !int.TryParse(arguments[2], NumberStyles.None, CultureInfo.InvariantCulture, out var eventId)) return Usage();
+    try
+    {
+        var scenario = ScenarioJson.Load(arguments[1]);
+        var result = ScenarioExecutionService.PulsePreview(scenario, eventId);
+        var d = result.Diagnostics;
+        Console.WriteLine(string.Create(CultureInfo.InvariantCulture,
+            $"Independent PULSE preview (not SimulationEngine): localized={d.UsedLocalizedRepair}; fallback={d.FallbackReason}; seeded={d.SeededMissions}; affected={d.AffectedMissions}; preserved={d.PreservedMissions}; assigned={result.Plan.Assignments.Count}; utility={result.Plan.TotalMissionUtility:G17}; route score={result.Plan.TotalRouteScore:G17}; elapsed={d.Elapsed.TotalMilliseconds:F3}ms; managed allocated={d.ManagedAllocatedBytes} bytes (not peak memory)."));
+        return 0;
+    }
+    catch (Exception exception) when (exception is ArgumentException or IOException or UnauthorizedAccessException or
+        System.Text.Json.JsonException or InvalidDataException or KeyNotFoundException or InvalidOperationException)
+    { Console.Error.WriteLine(exception.Message); return 1; }
+}
+
+static int ImportRouteDataset(string[] arguments)
+{
+    if (arguments.Length != 3) return Usage();
+    try
+    {
+        var loaded = Chronos.Evaluation.Json.RouteDatasetJson.Load(arguments[1]);
+        var scenario = ScenarioJson.ImportRouteDataset(loaded);
+        ScenarioJson.SaveAsync(scenario, arguments[2]).GetAwaiter().GetResult();
+        Console.WriteLine($"Imported {scenario.LocationCount} locations, {scenario.RouteCount} routes, " +
+            $"{scenario.Spacecraft.Count} ships and {scenario.Missions.Count} missions. Legacy input has no events or infrastructure; defaults are empty and horizon is 168 hours.");
+        return 0;
+    }
+    catch (Exception exception) when (exception is ArgumentException or IOException or UnauthorizedAccessException or
+        System.Text.Json.JsonException or InvalidDataException or KeyNotFoundException or InvalidOperationException)
+    { Console.Error.WriteLine(exception.Message); return 1; }
+}
+
+static int ExportScenarioExamples(string[] arguments)
+{
+    if (arguments.Length != 2) return Usage();
+    try
+    {
+        Directory.CreateDirectory(arguments[1]);
+        foreach (var (name, scenario) in ScenarioExamples.CreateAll())
+            ScenarioJson.SaveAsync(scenario, Path.Combine(arguments[1], $"{name}.json")).GetAwaiter().GetResult();
+        Console.WriteLine($"Wrote four deterministic Phase 11 examples to {Path.GetFullPath(arguments[1])}");
+        return 0;
+    }
+    catch (Exception exception) when (exception is ArgumentException or IOException or UnauthorizedAccessException)
+    { Console.Error.WriteLine(exception.Message); return 1; }
 }
 
 static int RunAllocation(string[] arguments)

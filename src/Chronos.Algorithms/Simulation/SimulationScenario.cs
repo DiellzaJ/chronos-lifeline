@@ -114,9 +114,12 @@ public sealed class SimulationScoringPolicy
             throw new ArgumentOutOfRangeException(nameof(populationWeight), "Scoring weights must be finite, nonnegative and not all zero.");
         var sum = weights.Sum();
         if (!double.IsFinite(sum)) throw new ArgumentOutOfRangeException(nameof(populationWeight), "Scoring weights overflow.");
-        PopulationWeight = populationWeight / sum;
-        ResourceSecurityWeight = resourceSecurityWeight / sum;
-        MissionCompletionWeight = missionCompletionWeight / sum;
-        ReliabilityWeight = reliabilityWeight / sum;
+        // Preserve already-normalized serialized weights. Renormalizing a second time can
+        // introduce one-ULP drift on every JSON save/load cycle.
+        var scale = Math.Abs(sum - 1) <= 1e-15 ? 1 : sum;
+        PopulationWeight = populationWeight / scale;
+        ResourceSecurityWeight = resourceSecurityWeight / scale;
+        MissionCompletionWeight = missionCompletionWeight / scale;
+        ReliabilityWeight = reliabilityWeight / scale;
     }
 }

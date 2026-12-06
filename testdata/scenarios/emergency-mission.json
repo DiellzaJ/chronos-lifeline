@@ -1,0 +1,254 @@
+{
+  "formatVersion": 1,
+  "name": "Emergency mission",
+  "seed": 42,
+  "horizonHours": 48,
+  "locations": [
+    {
+      "id": 1,
+      "name": "Sol",
+      "kind": "Planet",
+      "x": 10,
+      "y": 0,
+      "z": 0,
+      "population": 1000,
+      "technologyLevel": 2,
+      "defenseLevel": 1,
+      "strategicImportance": 3,
+      "resources": [
+        {
+          "type": "Food",
+          "stock": 50,
+          "storageCapacity": 100,
+          "productionPerHour": 2,
+          "consumptionPerHour": 1,
+          "importance": 1,
+          "isAvailable": true
+        },
+        {
+          "type": "Medicine",
+          "stock": 10,
+          "storageCapacity": 50,
+          "productionPerHour": 0,
+          "consumptionPerHour": 0,
+          "importance": 1,
+          "isAvailable": true
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "name": "Haven",
+      "kind": "Colony",
+      "x": 20,
+      "y": 0,
+      "z": 0,
+      "population": 150,
+      "technologyLevel": 2,
+      "defenseLevel": 1,
+      "strategicImportance": 3,
+      "resources": [
+        {
+          "type": "Food",
+          "stock": 20,
+          "storageCapacity": 100,
+          "productionPerHour": 1,
+          "consumptionPerHour": 2,
+          "importance": 1,
+          "isAvailable": true
+        },
+        {
+          "type": "Medicine",
+          "stock": 10,
+          "storageCapacity": 50,
+          "productionPerHour": 0,
+          "consumptionPerHour": 0,
+          "importance": 1,
+          "isAvailable": true
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "name": "Frontier",
+      "kind": "Colony",
+      "x": 30,
+      "y": 0,
+      "z": 0,
+      "population": 75,
+      "technologyLevel": 2,
+      "defenseLevel": 1,
+      "strategicImportance": 3,
+      "resources": [
+        {
+          "type": "Food",
+          "stock": 30,
+          "storageCapacity": 100,
+          "productionPerHour": 1,
+          "consumptionPerHour": 2,
+          "importance": 1,
+          "isAvailable": true
+        },
+        {
+          "type": "Medicine",
+          "stock": 10,
+          "storageCapacity": 50,
+          "productionPerHour": 0,
+          "consumptionPerHour": 0,
+          "importance": 1,
+          "isAvailable": true
+        }
+      ]
+    }
+  ],
+  "routes": [
+    {
+      "id": 10,
+      "originId": 1,
+      "destinationId": 2,
+      "isWormhole": false,
+      "metrics": {
+        "distance": 2,
+        "travelTimeHours": 2,
+        "fuelConsumption": 2,
+        "risk": 0.05,
+        "maximumCapacity": 50,
+        "reliability": 0.99,
+        "isAvailable": true
+      }
+    },
+    {
+      "id": 11,
+      "originId": 2,
+      "destinationId": 3,
+      "isWormhole": false,
+      "metrics": {
+        "distance": 3,
+        "travelTimeHours": 2,
+        "fuelConsumption": 2,
+        "risk": 0.05,
+        "maximumCapacity": 50,
+        "reliability": 0.99,
+        "isAvailable": true
+      }
+    },
+    {
+      "id": 12,
+      "originId": 1,
+      "destinationId": 3,
+      "isWormhole": false,
+      "metrics": {
+        "distance": 8,
+        "travelTimeHours": 1,
+        "fuelConsumption": 4,
+        "risk": 0.01,
+        "maximumCapacity": 100,
+        "reliability": 1,
+        "isAvailable": true
+      }
+    }
+  ],
+  "spacecraft": [
+    {
+      "id": 1,
+      "name": "Lifeline",
+      "locationId": 1,
+      "cargoCapacity": 20,
+      "fuelCapacity": 50,
+      "currentFuel": 50,
+      "speed": 1,
+      "availableAtHours": 0,
+      "reliability": 0.99,
+      "operatingCostPerHour": 1,
+      "capabilities": "Refrigerated, Medical"
+    }
+  ],
+  "missions": [
+    {
+      "id": 1,
+      "originId": 1,
+      "destinationId": 3,
+      "cargoType": "Food",
+      "cargoAmount": 5,
+      "deadlineHours": 48,
+      "priority": 4,
+      "importance": 5,
+      "requiredCapabilities": "None",
+      "state": "Pending"
+    }
+  ],
+  "infrastructure": [
+    {
+      "id": 1,
+      "name": "Frontier hydroponics",
+      "locationId": 3,
+      "kind": "Farm",
+      "constructionCost": 40,
+      "constructionTimeHours": 8,
+      "populationImpact": 0,
+      "technologyImpact": 0,
+      "strategicValue": 2,
+      "productionChanges": [
+        {
+          "type": "Food",
+          "changePerHour": 3
+        }
+      ]
+    }
+  ],
+  "events": [
+    {
+      "type": "missionGenerated",
+      "id": 3,
+      "occursAtHours": 1,
+      "severity": 1,
+      "routeId": 0,
+      "reason": "Blocked",
+      "newMetrics": null,
+      "spacecraftId": 0,
+      "incident": "Destroyed",
+      "locationId": 0,
+      "newInventory": null,
+      "newPopulation": 0,
+      "colony": null,
+      "mission": {
+        "id": 2,
+        "originId": 1,
+        "destinationId": 2,
+        "cargoType": "Food",
+        "cargoAmount": 3,
+        "deadlineHours": 36,
+        "priority": 10,
+        "importance": 8,
+        "requiredCapabilities": "None",
+        "state": "Pending"
+      }
+    }
+  ],
+  "scheduling": {
+    "objective": {
+      "distanceWeight": 0,
+      "timeWeight": 1,
+      "fuelWeight": 0.25,
+      "riskWeight": 0.25,
+      "distanceScale": 1,
+      "timeScaleHours": 24,
+      "fuelScale": 100,
+      "riskScale": 1
+    },
+    "minimumReliability": 0,
+    "maxImprovementAttempts": 64,
+    "maxLabelsPerVertex": 16,
+    "maxGeneratedLabels": 100000,
+    "maxExpandedLabels": 50000,
+    "maxRoutes": 8,
+    "useDominance": true,
+    "useAStar": true
+  },
+  "scoring": {
+    "populationWeight": 0.3,
+    "resourceSecurityWeight": 0.3,
+    "missionCompletionWeight": 0.3,
+    "reliabilityWeight": 0.1
+  }
+}

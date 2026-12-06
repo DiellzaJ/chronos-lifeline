@@ -1,0 +1,25 @@
+let graphs = new WeakMap();
+export function create(host, dotnet) {
+ if (!window.cytoscape) throw new Error('Cytoscape.js failed to load.');
+ const cy = window.cytoscape({container:host, elements:[], style:[
+  {selector:'node',style:{'background-color':'#28d7bd','label':'data(label)','color':'#eaf2ff','font-size':10,'text-valign':'bottom','text-margin-y':7,'text-outline-width':2,'text-outline-color':'#0a1423','width':24,'height':24,'border-width':1,'border-color':'#a4f5e9'}},
+  {selector:'node[kind = "Station"]',style:{'background-color':'#a78bfa','shape':'diamond'}},
+  {selector:'edge',style:{'width':2,'line-color':'#577693','target-arrow-color':'#8dd8ff','target-arrow-shape':'triangle','curve-style':'bezier','label':'data(label)','font-size':7,'color':'#91a8c2','text-background-color':'#0b1524','text-background-opacity':.8,'text-background-padding':2}},
+  {selector:'edge[available = false]',style:{'line-color':'#f07178','target-arrow-color':'#f07178','line-style':'dashed','opacity':.65}},
+  {selector:'edge.highlight',style:{'line-color':'#8dd8ff','target-arrow-color':'#8dd8ff','width':5,'z-index':10}},
+  {selector:':selected',style:{'overlay-color':'#8dd8ff','overlay-opacity':.14,'overlay-padding':6}}
+ ],layout:{name:'cose',animate:false,randomize:false,nodeRepulsion:5000,idealEdgeLength:100,gravity:.2},minZoom:.2,maxZoom:3});
+ cy.on('tap','node',e=>dotnet.invokeMethodAsync('SelectLocation',Number(e.target.id())));
+ cy.on('tap','edge',e=>dotnet.invokeMethodAsync('SelectRoute',Number(e.target.id())));
+ graphs.set(host,{cy,dotnet});
+}
+export function update(host, nodes, edges, paths) {
+ const state=graphs.get(host); if(!state)return; const cy=state.cy; const selected=cy.$(':selected').id();
+ cy.batch(()=>{cy.elements().remove();cy.add(nodes.map(n=>({data:{...n}})));cy.add(edges.map(e=>({data:{...e,label:e.id}})));cy.edges().forEach(e=>{if(paths.includes(e.id()))e.addClass('highlight')});});
+ cy.layout({name:'cose',animate:false,randomize:false,nodeRepulsion:5000,idealEdgeLength:100,gravity:.2}).run();
+ if(selected){const keep=cy.getElementById(selected);if(keep.length)keep.select();}
+}
+export function fit(host){const x=graphs.get(host);if(x)x.cy.fit(undefined,35)}
+export function reset(host){const x=graphs.get(host);if(x){x.cy.reset();x.cy.fit(undefined,35)}}
+export function filter(host, query, showBlocked){const x=graphs.get(host);if(!x)return;const q=(query||'').toLowerCase();x.cy.nodes().forEach(n=>n.style('display',!q||n.data('label').toLowerCase().includes(q)?'element':'none'));x.cy.edges().forEach(e=>e.style('display',(!showBlocked&&!e.data('available'))||e.source().style('display')==='none'||e.target().style('display')==='none'?'none':'element'));}
+export function dispose(host){const x=graphs.get(host);if(x){x.cy.destroy();graphs.delete(host)}}

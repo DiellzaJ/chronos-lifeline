@@ -17,12 +17,12 @@ export function create(host, dotnet) {
 }
 export function update(host, nodes, edges, paths) {
  const state=graphs.get(host); if(!state)return; const cy=state.cy; const selected=cy.$(':selected').id();
- const count=Math.max(nodes.length,1);cy.batch(()=>{cy.elements().remove();cy.add(nodes.map((n,i)=>({data:{...n},position:{x:360+260*Math.cos(2*Math.PI*i/count),y:280+220*Math.sin(2*Math.PI*i/count)}})));cy.add(edges.map(e=>({data:{...e,label:e.id}})));cy.edges().forEach(e=>{e.addClass(e.data('available')?'active':'blocked');if(paths.includes(e.id()))e.addClass('highlight')});});
+ const count=Math.max(nodes.length,1);cy.batch(()=>{cy.elements().remove();cy.add(nodes.map((n,i)=>({data:{...n},position:{x:360+260*Math.cos(2*Math.PI*i/count),y:280+220*Math.sin(2*Math.PI*i/count)}})));cy.add(edges.map(e=>({data:{...e,label:`${e.id} · ${e.distance}`}})));cy.edges().forEach(e=>{e.addClass(e.data('available')?'active':'blocked');if(paths.includes(e.id()))e.addClass('highlight')});});
  cy.layout({name:'cose',animate:false,randomize:false,nodeRepulsion:5000,idealEdgeLength:100,gravity:.2}).run();
  if(selected){const keep=cy.getElementById(selected);if(keep.length)keep.select();}
 }
 export function fit(host){const x=graphs.get(host);if(x)x.cy.fit(undefined,35)}
 export function reset(host){const x=graphs.get(host);if(x){x.cy.reset();x.cy.fit(undefined,35)}}
-export function labels(host,enabled){const x=graphs.get(host);if(x){x.cy.nodes().style('label',enabled?'data(label)':'');x.cy.edges().style('label',enabled?'data(label)':'')}}
+export function labels(host,enabled){const x=graphs.get(host);if(x){const opacity=enabled?1:0;x.cy.nodes().style('text-opacity',opacity);x.cy.edges().style('text-opacity',opacity)}}
 export function filter(host, query, showBlocked){const x=graphs.get(host);if(!x)return;const q=(query||'').toLowerCase();x.cy.nodes().forEach(n=>n.style('display',!q||n.data('label').toLowerCase().includes(q)?'element':'none'));x.cy.edges().forEach(e=>e.style('display',(!showBlocked&&!e.data('available'))||e.source().style('display')==='none'||e.target().style('display')==='none'?'none':'element'));}
 export function dispose(host){const x=graphs.get(host);if(x){x.cy.destroy();graphs.delete(host)}}

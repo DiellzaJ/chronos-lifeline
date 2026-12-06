@@ -2,7 +2,7 @@ using Chronos.Core.Domain;
 
 namespace Chronos.Evaluation.Scenarios;
 
-public sealed record ScenarioEditResult(bool Succeeded, long Revision, string? Error = null);
+public sealed record ScenarioEditResult(bool Succeeded, long Revision, string? Error = null, bool Changed = false);
 
 /// <summary>Transactional editor: each change validates a complete candidate before replacing Working.</summary>
 public sealed class ScenarioWorkspace
@@ -26,17 +26,35 @@ public sealed class ScenarioWorkspace
         try
         {
             var validated = Clone(candidate);
+            if (Working.ContentEquals(validated)) return new(true, Revision);
             Working = validated;
             Revision++;
             IsDirty = true;
             LastRunResult = null;
-            return new(true, Revision);
+            return new(true, Revision, Changed: true);
         }
         catch (Exception ex) when (ex is ArgumentException or KeyNotFoundException or InvalidOperationException)
         { return new(false, Revision, ex.Message); }
     }
 
     public ScenarioEditResult UpdateLocation(Location replacement) => EditGraph(graph => graph.UpdateLocation(replacement));
+
+    /// <summary>Adds one location to a cloned working graph and commits only if the complete snapshot validates.</summary>
+    public ScenarioEditResult AddLocation(Location location)
+    {
+        ArgumentNullException.ThrowIfNull(location);
+        if (location.Id <= 0) return new(false, Revision, "New location IDs must be positive integers.");
+        return EditGraph(graph => graph.AddLocation(location));
+    }
+
+    /// <summary>Adds one directed route to a cloned working graph and commits only if the complete snapshot validates.</summary>
+    public ScenarioEditResult AddRoute(Route route)
+    {
+        ArgumentNullException.ThrowIfNull(route);
+        if (route.Id <= 0) return new(false, Revision, "New route IDs must be positive integers.");
+        return EditGraph(graph => graph.AddRoute(route));
+    }
+
     public ScenarioEditResult UpdateRoute(Route replacement)
     {
         ArgumentNullException.ThrowIfNull(replacement);
@@ -72,20 +90,22 @@ public sealed class ScenarioWorkspace
 
     public ScenarioEditResult Reset()
     {
+        if (Working.ContentEquals(Baseline)) return new(true, Revision);
         Working = Clone(Baseline);
         Revision++;
         IsDirty = false;
         LastRunResult = null;
-        return new(true, Revision);
+        return new(true, Revision, Changed: true);
     }
 
     public ScenarioEditResult CloneWorkingAsBaseline()
     {
+        if (Baseline.ContentEquals(Working)) return new(true, Revision);
         Baseline = Clone(Working);
         Revision++;
         IsDirty = false;
         LastRunResult = null;
-        return new(true, Revision);
+        return new(true, Revision, Changed: true);
     }
 
     public void RecordRun(object result) => LastRunResult = result ?? throw new ArgumentNullException(nameof(result));

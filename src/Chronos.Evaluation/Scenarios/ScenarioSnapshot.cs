@@ -64,6 +64,19 @@ public sealed class ScenarioSnapshot
     internal GalaxyGraph CopyGraph() => CloneGraph(_graph);
     internal GalaxyGraph GraphForExecution => _graph;
 
+    internal bool ContentEquals(ScenarioSnapshot other)
+    {
+        ArgumentNullException.ThrowIfNull(other);
+        return Name == other.Name && Seed == other.Seed && HorizonHours == other.HorizonHours &&
+            SameScheduling(Scheduling, other.Scheduling) && SameScoring(Scoring, other.Scoring) &&
+            SameSequence(_locations, other._locations, SameLocation) &&
+            SameSequence(_routes, other._routes, SameRoute) &&
+            SameSequence(Spacecraft, other.Spacecraft, SameSpacecraft) &&
+            SameSequence(Missions, other.Missions, SameMission) &&
+            SameSequence(Infrastructure, other.Infrastructure, SameInfrastructure) &&
+            SameSequence(Events, other.Events, SameEvent);
+    }
+
     public SimulationScenario ToSimulationScenario() => new(_graph, Spacecraft, Missions, Events,
         HorizonHours, Scheduling, Scoring);
 
@@ -137,4 +150,76 @@ public sealed class ScenarioSnapshot
         var seen = new HashSet<int>();
         foreach (var id in ids) if (!seen.Add(id)) throw new ArgumentException($"Duplicate {kind} ID {id}.");
     }
+
+    private static bool SameSequence<T>(IReadOnlyList<T> left, IReadOnlyList<T> right, Func<T, T, bool> equal)
+    {
+        if (left.Count != right.Count) return false;
+        for (var i = 0; i < left.Count; i++) if (!equal(left[i], right[i])) return false;
+        return true;
+    }
+
+    private static bool SameLocation(Location a, Location b) => a.Id == b.Id && a.Name == b.Name && a.Kind == b.Kind &&
+        a.Position == b.Position && a.Population == b.Population && a.TechnologyLevel == b.TechnologyLevel &&
+        a.DefenseLevel == b.DefenseLevel && a.StrategicImportance == b.StrategicImportance &&
+        a.Resources.Count == b.Resources.Count && a.Resources.All(x => b.Resources.TryGetValue(x.Key, out var value) && SameInventory(x.Value, value));
+
+    private static bool SameInventory(ResourceInventory a, ResourceInventory b) => a.Type == b.Type && a.Stock == b.Stock &&
+        a.StorageCapacity == b.StorageCapacity && a.ProductionPerHour == b.ProductionPerHour &&
+        a.ConsumptionPerHour == b.ConsumptionPerHour && a.Importance == b.Importance && a.IsAvailable == b.IsAvailable;
+
+    private static bool SameRoute(Route a, Route b) => a.Id == b.Id && a.OriginId == b.OriginId &&
+        a.DestinationId == b.DestinationId && a.IsWormhole == b.IsWormhole && SameMetrics(a.Metrics, b.Metrics);
+
+    private static bool SameMetrics(RouteMetrics a, RouteMetrics b) => a.Distance == b.Distance &&
+        a.TravelTimeHours == b.TravelTimeHours && a.FuelConsumption == b.FuelConsumption && a.Risk == b.Risk &&
+        a.MaximumCapacity == b.MaximumCapacity && a.Reliability == b.Reliability && a.IsAvailable == b.IsAvailable;
+
+    private static bool SameSpacecraft(Spacecraft a, Spacecraft b) => a.Id == b.Id && a.Name == b.Name &&
+        a.LocationId == b.LocationId && a.CargoCapacity == b.CargoCapacity && a.FuelCapacity == b.FuelCapacity &&
+        a.CurrentFuel == b.CurrentFuel && a.Speed == b.Speed && a.AvailableAtHours == b.AvailableAtHours &&
+        a.Reliability == b.Reliability && a.OperatingCostPerHour == b.OperatingCostPerHour && a.Capabilities == b.Capabilities;
+
+    private static bool SameMission(Mission a, Mission b) => a.Id == b.Id && a.OriginId == b.OriginId &&
+        a.DestinationId == b.DestinationId && a.CargoType == b.CargoType && a.CargoAmount == b.CargoAmount &&
+        a.DeadlineHours == b.DeadlineHours && a.Priority == b.Priority && a.Importance == b.Importance &&
+        a.RequiredCapabilities == b.RequiredCapabilities && a.State == b.State;
+
+    private static bool SameInfrastructure(Infrastructure a, Infrastructure b) => a.Id == b.Id && a.Name == b.Name &&
+        a.LocationId == b.LocationId && a.Kind == b.Kind && a.ConstructionCost == b.ConstructionCost &&
+        a.ConstructionTimeHours == b.ConstructionTimeHours && a.PopulationImpact == b.PopulationImpact &&
+        a.TechnologyImpact == b.TechnologyImpact && a.StrategicValue == b.StrategicValue &&
+        a.ProductionChangePerHour.Count == b.ProductionChangePerHour.Count &&
+        a.ProductionChangePerHour.All(x => b.ProductionChangePerHour.TryGetValue(x.Key, out var value) && x.Value == value);
+
+    private static bool SameEvent(DynamicEvent a, DynamicEvent b)
+    {
+        if (a.GetType() != b.GetType() || a.Id != b.Id || a.OccursAtHours != b.OccursAtHours || a.Severity != b.Severity)
+            return false;
+        return (a, b) switch
+        {
+            (RouteChangedEvent x, RouteChangedEvent y) => x.RouteId == y.RouteId && x.Reason == y.Reason && SameMetrics(x.NewMetrics, y.NewMetrics),
+            (ShipIncidentEvent x, ShipIncidentEvent y) => x.SpacecraftId == y.SpacecraftId && x.Incident == y.Incident,
+            (ResourceChangedEvent x, ResourceChangedEvent y) => x.LocationId == y.LocationId && SameInventory(x.NewInventory, y.NewInventory),
+            (PopulationChangedEvent x, PopulationChangedEvent y) => x.LocationId == y.LocationId && x.NewPopulation == y.NewPopulation,
+            (ColonyDiscoveredEvent x, ColonyDiscoveredEvent y) => SameLocation(x.Colony, y.Colony),
+            (MissionGeneratedEvent x, MissionGeneratedEvent y) => SameMission(x.Mission, y.Mission),
+            _ => false
+        };
+    }
+
+    private static bool SameScheduling(MissionSchedulingOptions a, MissionSchedulingOptions b)
+    {
+        var x = a.Objective; var y = b.Objective;
+        var p = a.RouteSearch; var q = b.RouteSearch;
+        return x.DistanceWeight == y.DistanceWeight && x.TimeWeight == y.TimeWeight && x.FuelWeight == y.FuelWeight &&
+            x.RiskWeight == y.RiskWeight && x.DistanceScale == y.DistanceScale && x.TimeScaleHours == y.TimeScaleHours &&
+            x.FuelScale == y.FuelScale && x.RiskScale == y.RiskScale && a.MinimumReliability == b.MinimumReliability &&
+            a.MaxImprovementAttempts == b.MaxImprovementAttempts && p.MaxLabelsPerVertex == q.MaxLabelsPerVertex &&
+            p.MaxGeneratedLabels == q.MaxGeneratedLabels && p.MaxExpandedLabels == q.MaxExpandedLabels &&
+            p.MaxRoutes == q.MaxRoutes && p.UseDominance == q.UseDominance && p.UseAStar == q.UseAStar;
+    }
+
+    private static bool SameScoring(SimulationScoringPolicy a, SimulationScoringPolicy b) =>
+        a.PopulationWeight == b.PopulationWeight && a.ResourceSecurityWeight == b.ResourceSecurityWeight &&
+        a.MissionCompletionWeight == b.MissionCompletionWeight && a.ReliabilityWeight == b.ReliabilityWeight;
 }

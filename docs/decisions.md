@@ -1,5 +1,53 @@
 # Design decisions and open questions
 
+## Phase 12 synchronization follow-up
+
+- `ScenarioSession` and its `ScenarioWorkspace` remain scoped to one Blazor circuit (browser tab connection), not a process-wide singleton. Internal interactive navigation shares that scope. A full document reload creates a new circuit and restores the default fixture; edits are not persisted across reloads or reconnects. Per-tab durable persistence remains unimplemented, so users should export a custom scenario before reloading if they need to retain it.
+- Scenario Studio binds route availability through explicit string values (`available` and `blocked`) and maps those values to the model bool. Binding the native select directly to a C# bool left no visible selected option in Chrome.
+- `ScenarioWorkspace` compares the complete candidate snapshot before replacement. A content-identical edit/reset/baseline promotion succeeds as a no-op without changing revision, dirty state or the last recorded run. A real mutation swaps the validated snapshot and increments revision once.
+- Snapshot equality compares all modeled scenario inputs, including nested resource/infrastructure maps and dynamic-event subtype fields. This makes no-op detection deterministic and collision-free at the cost of O(V+E+S+M+I+X) comparison per candidate edit; edits already clone and validate a full snapshot at that scale.
+- The initial real-browser reproduction on the pre-fix app confirmed the Availability select rendered blank and an attempted blocked edit reported revision 1 while Overview still showed zero blocked routes. This established that normal navigation retained revision 1 and that the edit control/workspace no-op reporting caused the mismatch. The revised Release build and regression suite pass; a complete post-fix browser walk could not be finished because the test server rendered a blank page in the available Chrome session. See `phase-12-synchronization-qa.md` for exact evidence and limits.
+
+## Phase 12 — web presentation layer
+
+### Parallel route rendering
+
+- Cytoscape receives renderer IDs prefixed by entity type (`node-` and `route-`) because location IDs and route IDs are independent model namespaces and can numerically collide. The original numeric IDs are kept separately in `locationId` / `routeId` and are used for selection callbacks and highlighting.
+- Routes are grouped by their unordered endpoint pair, sorted by stable route ID, and assigned centered lanes. Lane sign is converted from a canonical low-ID-to-high-ID direction into each route's own source-to-target orientation. This gives parallel and reverse-direction routes deterministic, non-overlapping `unbundled-bezier` control points while preserving target arrow direction. Projection is O(E log E) for E displayed edges; graph data and route algorithms are unchanged.
+- Labels include route ID and distance, follow their own curve, and receive a bounded lane-based screen offset. The offset limit prevents extreme displacement on dense groups; Cytoscape's minimum zoomed font size and high-contrast label background support legibility. Very dense graphs can still have label collisions, so the existing renderer cap and label toggle remain useful.
+- The highlight class is assigned by exact route ID. Active routes remain teal unless highlighted blue; blocked routes remain dashed red even when highlighted. Unit regression coverage checks stable lane assignments after input reordering, parallel and reverse lanes, exact-ID styling, blocked styling, route labels and renderer ID namespaces.
+
+### Interactive graph creation
+
+- Scenario Studio adds locations and directed routes by cloning the current working graph, applying the existing `GalaxyGraph` insertion validation, constructing a fully validated candidate `ScenarioSnapshot`, and swapping only on success. Rejected additions leave the working snapshot, revision, baseline, and prior run untouched. A successful addition follows the workspace's normal revision and cache invalidation rules. Because candidate creation copies and validates the complete scenario, each add costs O(V+E+S+M+I+X) time and memory in addition to the browser form; this favors atomic edits and reuse of existing validators over in-place rollback logic.
+- New UI-created location and route IDs must be positive. Suggestions scan existing IDs (and pending discovered-location IDs for locations) for the first unused positive integer; graph IDs remain sparse and stable. Manual collisions, nonpositive IDs, and missing route endpoints are rejected by the workspace/graph validators. Parallel routes are distinguished by route ID, and an added route is one-way; the user must add a second route for reverse travel.
+- Location creation exposes the full `Location` fields and optional initial inventory; route creation exposes all `RouteMetrics` fields. The forms use domain-validated defaults, report the created IDs/endpoints and availability, and notify the scoped `ScenarioSession` so graph and route pages observe the new immutable snapshot. Full scenario JSON v1 already serializes the complete topology, so no format change is needed.
+
+### Phase 12 UX feedback pass
+
+- Web actions share a consistent accessible feedback state that includes the scenario revision and submitted inputs when available. This keeps result provenance visible without moving algorithm orchestration out of the existing service layer.
+- Route Lab comparisons capture one scenario snapshot and run both algorithms against it; the selected algorithm remains a scoped UI preference and controls only which path is highlighted.
+- Empty allocation demand is classified separately from satisfied demand, and generic `NoFeasibleRoute` results are explained at the level supported by backend evidence.
+- Cytoscape label visibility uses node/edge text opacity because setting an empty `label` style does not reliably hide rendered text.
+- Route Lab persists an explicit `Dijkstra` / `AStar` choice in the circuit-scoped `ScenarioSession`; HTML uses stable `dijkstra` / `astar` option values. Each executed result carries its dispatched algorithm identity separately from heuristic metadata, since A* may legitimately use a zero heuristic. The comparison invokes both named implementations and uses valid table cells for each result row.
+
+### Phase 12 QA corrections
+
+- Treat each immutable `ScenarioSnapshot` instance as the graph component's refresh key. `GraphRevision` is local to graph construction and may repeat after a workspace edit rebuilds a snapshot, so it cannot uniquely identify changed display data.
+- Raise a separate `ScenarioChanged` session signal for scenario edits and loads. Algorithm run recording continues to raise only the general UI signal; route, logistics, simulation and PULSE pages clear cached output when scenario inputs change.
+- Importing JSON starts a new custom workspace with the imported snapshot as both baseline and working copy. This keeps baseline comparisons within one scenario and avoids querying unrelated IDs.
+- Initialize Scenario Studio editors from the loaded snapshot before first render, use 64-bit population values, and offer resources present in the selected location. Entity selectors reload only that entity's draft fields.
+- Style available and blocked graph edges with explicit boolean selectors so their visual state is clear in both directions.
+- In the browser walkthrough, Cytoscape's availability selectors did not reliably render the active state. Assign `active` / `blocked` classes from the projected availability flag when graph elements are updated; this keeps the visual state explicit and was confirmed for active routes in Chrome. Scenario Studio chooses the first unused positive ID when drafting a new event so the default scheduling action does not collide with a fixture event ID.
+- Scenario Studio disposes its imported JavaScript module when the component is removed, but a Blazor Server circuit may already be disconnected at that point. Ignore `JSDisconnectedException` during this best-effort cleanup and clear the module reference so disposal remains safe and idempotent.
+
+- `Chronos.Web` is a .NET 10 Blazor Web App using Interactive Server rendering. Mutable scenario state is registered scoped: a `ScenarioSession` owns one Phase 11 `ScenarioWorkspace` per Blazor circuit. No process-wide mutable scenario state, database, or authentication layer is added for this local academic demo.
+- `ChronosWebService` is an orchestration adapter only. Routing, forecasting, allocation, scheduling, infrastructure, simulation, PULSE, and full scenario JSON are delegated to Phase 11's `ScenarioExecutionService` / `ScenarioJson`; UI code does not reimplement these algorithms.
+- The browser graph is Cytoscape.js with stable numeric IDs stringified only for Cytoscape's element keys. The renderer projects at most 300 ID-sorted locations and 1,500 routes; it reports truncation and never changes the full graph used by algorithms. A stable ID-ordered circular seed layout prevents collinear fixture coordinates and avoids fresh random map positions.
+- Chart.js is used only for actual simulation checkpoint assigned/unscheduled mission counts. Forecast results expose a single no-delivery endpoint projection, not a sampled series; the UI therefore shows scalar results instead of inventing a forecast chart. No extra chart is drawn for results without time series data.
+- Scenario UI separates immediate route edits from scheduled route events. Full JSON v1 remains delegated to `ScenarioJson`. Baseline/working route comparison calls the same Dijkstra objective separately on both snapshots; runtimes remain one-call diagnostics.
+- PULSE Lab calls `ScenarioExecutionService.PulsePreview` and explicitly presents it as a static repair preview. Its initial-snapshot schedule view is not mislabeled as the exact pre-trigger plan when earlier events exist; the preview internally builds its own event-time plan. SimulationEngine remains unchanged and does not invoke PULSE.
+
 ## Adopted decisions (initial)
 
 - Primary language/runtime: **C# / .NET 10 (LTS)**.

@@ -23,6 +23,7 @@
     <ProjectReference Include="..\..\src\Chronos.Evaluation\Chronos.Evaluation.csproj" />
     <ProjectReference Include="..\..\src\Chronos.Pulse\Chronos.Pulse.csproj" />
     <ProjectReference Include="..\..\src\Chronos.Cli\Chronos.Cli.csproj" />
+    <ProjectReference Include="..\..\src\Chronos.Web\Chronos.Web.csproj" />
   </ItemGroup>
 
 </Project>

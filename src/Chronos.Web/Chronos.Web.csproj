@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <BlazorDisableThrowNavigationException>true</BlazorDisableThrowNavigationException>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Chronos.Core\Chronos.Core.csproj" />
+    <ProjectReference Include="..\Chronos.Algorithms\Chronos.Algorithms.csproj" />
+    <ProjectReference Include="..\Chronos.Evaluation\Chronos.Evaluation.csproj" />
+    <ProjectReference Include="..\Chronos.Pulse\Chronos.Pulse.csproj" />
+  </ItemGroup>
+
+</Project>

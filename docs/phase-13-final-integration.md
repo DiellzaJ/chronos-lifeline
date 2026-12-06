@@ -1,0 +1,32 @@
+# Phase 13 — final integration work log
+
+## Milestone 0: repository audit and plan
+
+The clean local `main` matched `origin/main` when work began and contains the Phase 12 web implementation. Work is on `feat/phase-13-final-integration`; no remote operations were performed. Baseline verification on .NET 10:
+
+- `dotnet build Chronos.slnx -c Release --disable-build-servers`: succeeded, 0 warnings, 0 errors.
+- `dotnet test Chronos.slnx -c Release --no-build --disable-build-servers`: passed 265/265.
+
+### Existing project boundaries
+
+`Chronos.Core` owns validated models and graph. `Chronos.Algorithms` references Core and owns routing, forecasting, allocation, scheduling and the chronological simulation. `Chronos.Pulse` references Core and Algorithms, with an already implemented post-event repair API. `Chronos.Evaluation` references Core, Algorithms and Pulse and owns scenario snapshots/execution, deterministic generators and benchmarks. CLI and Web consume those libraries. There is no circular dependency.
+
+### Confirmed integration gaps
+
+1. `ResourceAllocator` returns resource-conserving route-edge flows, exports and receipts, but not donor-to-recipient shipment paths or executable missions. It is a transport relaxation; the existing scheduler and simulator do enforce source stock, destination storage and spacecraft constraints.
+2. `SimulationEngine` currently reruns the first-feasible schedule at initialization, every event, delivery and failed dispatch. `PulseReplanner` accepts a post-event snapshot and repairs a prior schedule, but it is not called from chronological simulation.
+3. Forecasting uses deterministic constant-rate inventory projections. Route risk/reliability are modeled by routing and scheduling; uncertain travel-time distributions are not modeled.
+4. Evaluation has reproducible routing tiers and small scheduling/PULSE fixtures, but no integrated-planner benchmark or multi-seed whole-system comparison.
+5. CLI and Web run the existing algorithms independently. Neither presents the requested forecast-to-execution planning result.
+
+### Implementation plan
+
+1. Add a reusable top-layer `Chronos.Integration` service. Run forecasts, derive deterministic shortage priorities, call existing allocation per resource, decompose actual edge flow into deterministic donor-to-recipient paths, propose provenance-linked supply missions, run the scheduler and execute only through `SimulationEngine`. Keep allocation/supply proposals separate from executed transfers and expose unscheduled needs. Add feasible and infeasible conservation tests.
+2. Add a replanning strategy contract in Algorithms, with global-baseline and full-improved implementations there and a PULSE adapter in `Chronos.Pulse`. Make the existing simulation overload/default preserve its behavior. Pass each post-event snapshot to the selected strategy, record truthful local-repair/fallback diagnostics, and retain completed/in-flight shipment semantics. Compare strategies on identical event scenarios.
+3. Add explicit deterministic travel-time stress assumptions and work/cancellation budgets where current APIs permit. Extend seeded evaluation to compare routing, reactive/proactive planning, scheduling, infrastructure, pruning and global/PULSE; report quality and cost together and record limitations rather than infer whole-system scale from routing alone. Review and document the existing score against the assignment.
+4. Add an Autonomous Operations experience to the existing Web shell, using one immutable scenario snapshot per run, actual stage outputs, provenance/status feedback and no fabricated progress. Preserve existing pages and test the end-to-end result with browser interaction where available.
+5. Add a structured integrated CLI mode and backward-compatible JSON output, with validation tests and reproducible fixtures.
+6. Rewrite README as a product overview plus concise assignment-compliant technical report, transferring only measured findings and tested commands.
+7. Last, preserve local copies while untracking development docs/prompts/AGENTS guidance, add the requested ignore rules, verify a docs-free build/test and final repository tree, and commit cleanup separately.
+
+Milestones will be implemented and committed separately. Any requirement not supported by current model behavior will be surfaced as an explicit limitation or unmet plan item rather than reported as success.

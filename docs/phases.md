@@ -2,6 +2,17 @@
 
 This roadmap covers the assignment end-to-end. Work sequentially. Phases 1–11 are complete. Phase 12 was explicitly authorized as a visualization/presentation layer over the existing algorithms; it adds no new optimization algorithm.
 
+## Phase 13 — autonomous integration and final repository preparation
+**Status:** in progress. The authorized scope is the Phase 13 plan supplied for this task; work is isolated on `feat/phase-13-final-integration` from the clean local `main` containing Phase 12.
+
+- Integrate forecasting, resource allocation, deterministic supply-mission proposals, existing scheduling and chronological execution while preserving conservation and hard feasibility constraints.
+- Introduce an above-algorithm replanning strategy contract; preserve default global behavior and add actual PULSE event-driven repair with verified fallback diagnostics.
+- Evaluate uncertainty assumptions and planning strategies with deterministic repeated runs, measured budgets and honest quality/runtime/resource reporting.
+- Expose real integrated execution through the existing Web UI and CLI with structured results and backward-compatible scenario JSON.
+- Rewrite README as a concise product guide and assignment-compliant technical report.
+- Only after all work and evidence is complete, untrack local development docs/prompts/guidance while retaining source code, tests, fixtures and configuration.
+**Exit:** integrated execution works from Web and CLI, PULSE participates in chronological replanning, experiments and limits are documented, tests/build/browser checks are reported truthfully, and the current tracked tree is professionally documented without internal development instructions.
+
 ## Phase 0 — Repository bootstrap (complete)
 - Git repository, `.gitignore`, `.editorconfig`, README, instructions, assignment copy, roadmap and Codex master prompt.
 - One genuine bootstrap commit; runtime implementation was added in Phases 1–11 below.

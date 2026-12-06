@@ -224,5 +224,13 @@
         else Notify(result.Error ?? "Edit rejected.", true);
     }
     private void Notify(string text, bool error = false) { Message = text; IsError = error; }
-    public async ValueTask DisposeAsync() { if (_files is not null) await _files.DisposeAsync(); }
+    public async ValueTask DisposeAsync()
+    {
+        var files = _files;
+        _files = null;
+        if (files is null) return;
+
+        try { await files.DisposeAsync(); }
+        catch (JSDisconnectedException) { }
+    }
 }

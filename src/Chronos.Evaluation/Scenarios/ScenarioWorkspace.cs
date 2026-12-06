@@ -2,7 +2,7 @@ using Chronos.Core.Domain;
 
 namespace Chronos.Evaluation.Scenarios;
 
-public sealed record ScenarioEditResult(bool Succeeded, long Revision, string? Error = null);
+public sealed record ScenarioEditResult(bool Succeeded, long Revision, string? Error = null, bool Changed = false);
 
 /// <summary>Transactional editor: each change validates a complete candidate before replacing Working.</summary>
 public sealed class ScenarioWorkspace
@@ -26,11 +26,12 @@ public sealed class ScenarioWorkspace
         try
         {
             var validated = Clone(candidate);
+            if (Working.ContentEquals(validated)) return new(true, Revision);
             Working = validated;
             Revision++;
             IsDirty = true;
             LastRunResult = null;
-            return new(true, Revision);
+            return new(true, Revision, Changed: true);
         }
         catch (Exception ex) when (ex is ArgumentException or KeyNotFoundException or InvalidOperationException)
         { return new(false, Revision, ex.Message); }
@@ -72,20 +73,22 @@ public sealed class ScenarioWorkspace
 
     public ScenarioEditResult Reset()
     {
+        if (Working.ContentEquals(Baseline)) return new(true, Revision);
         Working = Clone(Baseline);
         Revision++;
         IsDirty = false;
         LastRunResult = null;
-        return new(true, Revision);
+        return new(true, Revision, Changed: true);
     }
 
     public ScenarioEditResult CloneWorkingAsBaseline()
     {
+        if (Baseline.ContentEquals(Working)) return new(true, Revision);
         Baseline = Clone(Working);
         Revision++;
         IsDirty = false;
         LastRunResult = null;
-        return new(true, Revision);
+        return new(true, Revision, Changed: true);
     }
 
     public void RecordRun(object result) => LastRunResult = result ?? throw new ArgumentNullException(nameof(result));

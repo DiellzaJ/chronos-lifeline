@@ -32,7 +32,7 @@
                 <label class="field">Distance<input type="number" min="0" step="any" @bind="Distance" /></label>
                 <label class="field">Travel time (hours)<input type="number" min="0" step="any" @bind="TravelTime" /></label>
                 <label class="field">Fuel consumption<input type="number" min="0" step="any" @bind="Fuel" /></label>
-                <label class="field">Availability<select @bind="Available"><option value="true">Available</option><option value="false">Blocked</option></select></label>
+                <label class="field">Availability<select @bind="AvailabilityChoice"><option value="available">Available</option><option value="blocked">Blocked</option></select></label>
             </div>
             <button class="btn primary" @onclick="ApplyRoute">Apply route edit</button>
             <p class="subtle">This changes the working graph immediately. A scheduled route event is future simulation input and does not alter route queries now.</p>
@@ -103,7 +103,8 @@
     private int RouteId, LocationId, CompareOrigin, CompareDestination, EventId, ResourceLocationId, ShipId, MissionId, MissionPriority;
     private long Population;
     private double Distance, TravelTime, Fuel, Importance, EventAt = 12, Severity = .5, Stock, Storage, Production, Consumption, CargoCapacity, CurrentFuel, MissionCargo, MissionDeadline, HorizonHours;
-    private bool Available;
+    private string AvailabilityChoice = RouteAvailabilitySelection.ToValue(true);
+    private bool Available => RouteAvailabilitySelection.IsAvailable(AvailabilityChoice);
     private ResourceType ResourceType = Chronos.Core.Domain.ResourceType.Food;
     private RouteSearchResult? Before, After;
     private long ComparisonRevision;
@@ -144,9 +145,9 @@
     private void LoadSelectedRoute()
     {
         var item = SelectedRoute;
-        if (item is null) { RouteId = 0; Distance = TravelTime = Fuel = 0; Available = false; return; }
+        if (item is null) { RouteId = 0; Distance = TravelTime = Fuel = 0; AvailabilityChoice = RouteAvailabilitySelection.ToValue(false); return; }
         RouteId = item.Id; Distance = item.Metrics.Distance; TravelTime = item.Metrics.TravelTimeHours;
-        Fuel = item.Metrics.FuelConsumption; Available = item.Metrics.IsAvailable;
+        Fuel = item.Metrics.FuelConsumption; AvailabilityChoice = RouteAvailabilitySelection.ToValue(item.Metrics.IsAvailable);
     }
     private void LoadSelectedLocation()
     {
@@ -220,7 +221,8 @@
     private void InvalidateComparison() { Before = After = null; }
     private void Finish(ScenarioEditResult result)
     {
-        if (result.Succeeded) { Session.NotifyChanged(); InvalidateComparison(); SyncInputs(); Notify($"Edit accepted. Workspace revision {result.Revision}."); }
+        if (result.Succeeded && result.Changed) { Session.NotifyChanged(); InvalidateComparison(); SyncInputs(); Notify($"Edit accepted. Workspace revision {result.Revision}."); }
+        else if (result.Succeeded) Notify($"No changes detected. Workspace revision remains {result.Revision}.");
         else Notify(result.Error ?? "Edit rejected.", true);
     }
     private void Notify(string text, bool error = false) { Message = text; IsError = error; }

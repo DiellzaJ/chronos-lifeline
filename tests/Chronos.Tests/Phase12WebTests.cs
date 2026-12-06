@@ -9,6 +9,17 @@ namespace Chronos.Tests;
 
 public sealed class Phase12WebTests
 {
+    [Theory]
+    [InlineData(true, "available")]
+    [InlineData(false, "blocked")]
+    public void AvailabilitySelectionHasAnExplicitDisplayedAndBoundValue(bool available, string expected)
+    {
+        var choice = RouteAvailabilitySelection.ToValue(available);
+
+        Assert.Equal(expected, choice);
+        Assert.Equal(available, RouteAvailabilitySelection.IsAvailable(choice));
+    }
+
     [Fact]
     public void BrowserSessionsOwnIndependentScenarioWorkspaces()
     {
@@ -94,6 +105,25 @@ public sealed class Phase12WebTests
         Assert.Equal(5, baseline.TotalCost);
         Assert.Equal(8, working.TotalCost);
         Assert.Equal(new[] { 12 }, working.RouteIds);
+    }
+
+    [Fact]
+    public void WebSessionPagesAndAlgorithmAdapterObserveTheSameWorkingSnapshot()
+    {
+        var session = new ScenarioSession();
+        var service = new ChronosWebService(session);
+        var route = session.Working.GetRoute(10);
+        Assert.True(session.Workspace.UpdateRoute(new Route(route.Id, route.OriginId, route.DestinationId,
+            route.Metrics.WithAvailability(false), route.IsWormhole)).Changed);
+        var sameWorkingSnapshot = session.Working;
+
+        Assert.Same(session, service.Session);
+        Assert.Same(sameWorkingSnapshot, session.Working);
+        Assert.Equal(1, session.Working.Routes.Count(x => !x.Metrics.IsAvailable));
+        Assert.False(GalaxyGraphProjection.Create(session.Working).Edges.Single(x => x.Id == 10).Available);
+        var result = service.Route(session.Working, 1, 3, RouteMetric.Distance);
+        Assert.Equal(8, result.TotalCost);
+        Assert.Equal(new[] { 12 }, result.RouteIds);
     }
 
     [Fact]

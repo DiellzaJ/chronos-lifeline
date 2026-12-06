@@ -21,12 +21,33 @@ public sealed class Phase11ScenarioTests
         var result = workspace.UpdateRoute(changed);
 
         Assert.True(result.Succeeded);
+        Assert.True(result.Changed);
         Assert.True(workspace.IsDirty);
         Assert.False(workspace.Working.GetRoute(10).Metrics.IsAvailable);
         Assert.True(workspace.Baseline.GetRoute(10).Metrics.IsAvailable);
-        Assert.True(workspace.Reset().Succeeded);
+        var reset = workspace.Reset();
+        Assert.True(reset.Succeeded);
+        Assert.True(reset.Changed);
         Assert.False(workspace.IsDirty);
         Assert.True(workspace.Working.GetRoute(10).Metrics.IsAvailable);
+    }
+
+    [Fact]
+    public void NoOpAndResetNoOpDoNotAdvanceRevisionOrMarkScenarioChanged()
+    {
+        var workspace = new ScenarioWorkspace(Fixture());
+        var route = workspace.Working.GetRoute(10);
+
+        var noOp = workspace.UpdateRoute(new Route(route.Id, route.OriginId, route.DestinationId,
+            route.Metrics, route.IsWormhole));
+        var resetNoOp = workspace.Reset();
+
+        Assert.True(noOp.Succeeded);
+        Assert.False(noOp.Changed);
+        Assert.True(resetNoOp.Succeeded);
+        Assert.False(resetNoOp.Changed);
+        Assert.Equal(0, workspace.Revision);
+        Assert.False(workspace.IsDirty);
     }
 
     [Fact]
@@ -98,6 +119,38 @@ public sealed class Phase11ScenarioTests
 
         Assert.Equal(new[] { 10, 11 }, original.RouteIds);
         Assert.Equal(new[] { 12 }, changed.RouteIds);
+    }
+
+    [Fact]
+    public void InventoryEditChangesForecastAndFutureRouteEventLeavesInitialGraphUntouched()
+    {
+        var scenario = Fixture();
+        var workspace = new ScenarioWorkspace(scenario);
+        var location = workspace.Working.GetLocation(1);
+        var oldFood = location.Resources[ResourceType.Food];
+        var updatedFood = new ResourceInventory(ResourceType.Food, 0, oldFood.StorageCapacity,
+            0, 2, oldFood.Importance, oldFood.IsAvailable);
+        var updatedLocation = new Location(location.Id, location.Name, location.Kind, location.Position,
+            location.Population, location.TechnologyLevel, location.DefenseLevel, location.StrategicImportance,
+            location.Resources.Values.Where(x => x.Type != ResourceType.Food).Append(updatedFood));
+        Assert.True(workspace.UpdateLocation(updatedLocation).Changed);
+        var beforeForecast = ScenarioExecutionService.Forecast(scenario, 1, ResourceType.Food, 12);
+        var afterForecast = ScenarioExecutionService.Forecast(workspace.Working, 1, ResourceType.Food, 12);
+
+        Assert.NotEqual(beforeForecast.Projection.Stock, afterForecast.Projection.Stock);
+        Assert.True(workspace.Working.GetRoute(10).Metrics.IsAvailable);
+        Assert.Equal(new[] { 10, 11 }, ScenarioExecutionService.Route(workspace.Working, 1, 3, RouteMetric.Distance).RouteIds);
+
+        var routeMetrics = workspace.Working.GetRoute(10).Metrics.WithAvailability(false);
+        var scheduled = workspace.AddEvent(new RouteChangedEvent(100, 12, 1, 10, RouteChangeReason.Blocked, routeMetrics));
+
+        Assert.True(scheduled.Changed);
+        Assert.True(workspace.Working.GetRoute(10).Metrics.IsAvailable);
+        Assert.Equal(new[] { 10, 11 }, ScenarioExecutionService.Route(workspace.Working, 1, 3, RouteMetric.Distance).RouteIds);
+        var result = ScenarioExecutionService.Simulate(workspace.Working);
+        Assert.Equal(1, result.Statistics.DynamicEventsHandled);
+        Assert.Contains(result.Checkpoints, x => x.EventId == 100);
+        Assert.True(workspace.Working.GetRoute(10).Metrics.IsAvailable);
     }
 
     [Fact]

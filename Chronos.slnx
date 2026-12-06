@@ -5,6 +5,7 @@
     <Project Path="src/Chronos.Core/Chronos.Core.csproj" />
     <Project Path="src/Chronos.Evaluation/Chronos.Evaluation.csproj" />
     <Project Path="src/Chronos.Pulse/Chronos.Pulse.csproj" />
+    <Project Path="src/Chronos.Web/Chronos.Web.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Chronos.Tests/Chronos.Tests.csproj" />

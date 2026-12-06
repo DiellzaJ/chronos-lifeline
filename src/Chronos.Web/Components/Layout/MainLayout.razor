@@ -1,0 +1,21 @@
+@inherits LayoutComponentBase
+<div class="shell">
+  <aside class="sidebar">
+    <a class="brand" href="/"><span class="brand-mark">✦</span><span><b>CHRONOS</b><small>LIFELINE ENGINE</small></span></a>
+    <div class="nav-label">MISSION CONTROL</div>
+    <NavLink href="/" Match="NavLinkMatch.All"><span>◈</span> Overview</NavLink>
+    <NavLink href="/galaxy"><span>◎</span> Galaxy Explorer</NavLink>
+    <NavLink href="/routes"><span>⌁</span> Route Lab</NavLink>
+    <NavLink href="/scenario"><span>▦</span> Scenario Studio</NavLink>
+    <NavLink href="/logistics"><span>◌</span> Resources & Logistics</NavLink>
+    <NavLink href="/simulation"><span>▷</span> Simulation Center</NavLink>
+    <NavLink href="/pulse"><span>✳</span> PULSE Lab</NavLink>
+    <div class="sidebar-foot"><span class="pulse-dot"></span> ENGINE READY <small>.NET 10 · LOCAL SESSION</small></div>
+  </aside>
+  <main class="main-shell">
+    <header class="topbar"><div><span class="eyebrow">PREDICTIVE GALACTIC SURVIVAL ENGINE</span><h1>CHRONOS LIFELINE</h1></div><div class="scenario-badge"><span class="pulse-dot"></span><span>@Session.Working.Name</span><i>REV @Session.Revision · @(Session.IsDirty ? "MODIFIED" : "BASELINE")</i></div></header>
+    <div class="content">@Body</div>
+  </main>
+</div>
+<div id="blazor-error-ui">Something went wrong. <a href="." class="reload">Reload</a><button class="dismiss">×</button></div>
+@code { [Inject] private Chronos.Web.Services.ScenarioSession Session { get; set; } = default!; }

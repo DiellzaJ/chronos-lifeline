@@ -1,0 +1,21 @@
+@page "/"
+@inject ScenarioSession Session
+<PageTitle>Overview · Chronos Lifeline</PageTitle>
+<div class="page-head"><div><span class="eyebrow">SYSTEM OVERVIEW / 01</span><h2>Command overview</h2><p>Monitor your scenario, inspect the network, and run the project's algorithms on demand.</p></div><div class="select-wrap"><label for="scenario-select">ACTIVE SCENARIO</label><select id="scenario-select" value="@Session.ExampleKey" @onchange="Load"><option value="route-blocked">Route blocked</option><option value="food-shortage">Food shortage</option><option value="insufficient-ship-cargo">Insufficient ship cargo</option><option value="emergency-mission">Emergency mission</option></select></div></div>
+<section class="metric-grid">
+ <Metric Label="LOCATIONS" Value="@S.LocationCount" Icon="◎" />
+ <Metric Label="DIRECTED ROUTES" Value="@S.RouteCount" Icon="⌁" />
+ <Metric Label="ACTIVE ROUTES" Value="@S.Routes.Count(x => x.Metrics.IsAvailable)" Icon="↗" Tone="teal" />
+ <Metric Label="BLOCKED ROUTES" Value="@S.Routes.Count(x => !x.Metrics.IsAvailable)" Icon="⊘" Tone="amber" />
+ <Metric Label="SPACECRAFT" Value="@S.Spacecraft.Count" Icon="◒" />
+ <Metric Label="MISSIONS" Value="@S.Missions.Count" Icon="◇" />
+ <Metric Label="INFRASTRUCTURE OPTIONS" Value="@S.Infrastructure.Count" Icon="⌂" />
+ <Metric Label="SCHEDULED EVENTS" Value="@S.Events.Count" Icon="◷" />
+</section>
+<div class="overview-grid"><section class="panel"><div class="section-title"><div><span class="eyebrow">WORKSPACE</span><h3>Scenario status</h3></div><span class="status-pill @(Session.IsDirty ? "warn" : "good")">@(Session.IsDirty ? "● Working copy modified" : "● Baseline loaded")</span></div><div class="status-rows"><div><span>Scenario</span><b>@S.Name</b></div><div><span>Seed</span><b>@(S.Seed?.ToString() ?? "Not specified")</b></div><div><span>Horizon</span><b>@S.HorizonHours.ToString("0.##") simulation hours</b></div><div><span>Workspace revision</span><b>@Session.Revision</b></div><div><span>Last execution</span><b>@(Session.LastRun?.GetType().Name ?? "No algorithm run yet")</b></div></div><p class="subtle">Future events are scenario inputs. Loading a fixture does not apply its events to the initial graph.</p></section>
+<section class="panel quick-panel"><span class="eyebrow">QUICK START</span><h3>Choose a workbench</h3><a class="quick-link" href="/galaxy"><span>◎</span><div><b>Explore galaxy</b><small>Inspect directed locations and routes</small></div><em>→</em></a><a class="quick-link" href="/routes"><span>⌁</span><div><b>Run route analysis</b><small>Execute Dijkstra or A* on demand</small></div><em>→</em></a><a class="quick-link" href="/scenario"><span>▦</span><div><b>Edit scenario</b><small>Validated working-copy changes</small></div><em>→</em></a><a class="quick-link" href="/simulation"><span>▷</span><div><b>Run simulation</b><small>Inspect event checkpoints</small></div><em>→</em></a></section></div>
+<section class="intro-strip"><span class="intro-icon">✦</span><div><b>An algorithmic control room for a changing galaxy</b><p>Chronos LIFELINE models a directed multigraph and combines route search, resource forecasting and allocation, mission scheduling, infrastructure planning, event simulation, and PULSE plan repair. Outputs are proposals or computed results according to each algorithm's contract.</p></div></section>
+@code {
+ private ScenarioSnapshot S => Session.Working;
+ private void Load(ChangeEventArgs e) { if (e.Value is string key) Session.LoadExample(key); }
+}

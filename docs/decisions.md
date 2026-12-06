@@ -10,6 +10,13 @@
 
 ## Phase 12 — web presentation layer
 
+### Phase 12 UX feedback pass
+
+- Web actions share a consistent accessible feedback state that includes the scenario revision and submitted inputs when available. This keeps result provenance visible without moving algorithm orchestration out of the existing service layer.
+- Route Lab comparisons capture one scenario snapshot and run both algorithms against it; the selected algorithm remains a scoped UI preference and controls only which path is highlighted.
+- Empty allocation demand is classified separately from satisfied demand, and generic `NoFeasibleRoute` results are explained at the level supported by backend evidence.
+- Cytoscape label visibility uses node/edge text opacity because setting an empty `label` style does not reliably hide rendered text.
+
 ### Phase 12 QA corrections
 
 - Treat each immutable `ScenarioSnapshot` instance as the graph component's refresh key. `GraphRevision` is local to graph construction and may repeat after a workspace edit rebuilds a snapshot, so it cannot uniquely identify changed display data.

@@ -1,4 +1,6 @@
 using Chronos.Algorithms.Routing;
+using Chronos.Algorithms.Allocation;
+using Chronos.Algorithms.Scheduling;
 using Chronos.Core.Domain;
 using Chronos.Evaluation.Scenarios;
 using Chronos.Core.Graph;
@@ -34,6 +36,50 @@ public sealed class Phase12WebTests
         Assert.False(first.Working.GetRoute(10).Metrics.IsAvailable);
         Assert.True(first.Baseline.GetRoute(10).Metrics.IsAvailable);
         Assert.True(second.Working.GetRoute(10).Metrics.IsAvailable);
+    }
+
+    [Fact]
+    public void RouteLabAlgorithmPreferencePersistsWithinItsScopedSessionOnly()
+    {
+        var first = new ScenarioSession();
+        var second = new ScenarioSession();
+        first.SetRouteLabAlgorithm(true);
+        first.LoadExample("food-shortage");
+
+        Assert.True(first.RouteLabUsesAStar);
+        Assert.False(second.RouteLabUsesAStar);
+        Assert.Equal(0, first.Revision);
+    }
+
+    [Fact]
+    public void ResourceChoicesReflectModeledInventoriesAtLocationAndAcrossGalaxy()
+    {
+        var snapshot = ScenarioExamples.CreateAll()["food-shortage"];
+
+        Assert.Equal(new[] { ResourceType.Food, ResourceType.Medicine }, ScenarioResourceChoices.ForLocation(snapshot, 3));
+        Assert.DoesNotContain(ResourceType.Energy, ScenarioResourceChoices.ForAllocation(snapshot));
+        Assert.Empty(ScenarioResourceChoices.ForLocation(snapshot, int.MaxValue));
+    }
+
+    [Fact]
+    public void EmptyAllocationDemandIsNotPresentedAsDemandSatisfied()
+    {
+        var snapshot = ScenarioExamples.CreateAll()["route-blocked"];
+        var plan = ScenarioExecutionService.Allocate(snapshot, ResourceType.Energy, 48);
+
+        Assert.Empty(plan.Network.Demands);
+        Assert.True(plan.AllDemandSatisfied);
+        Assert.Equal(AllocationOutcome.NoModeledDemand, AllocationOutcomeClassifier.Classify(plan));
+    }
+
+    [Theory]
+    [InlineData(MissionScheduleFailure.NoFeasibleRoute)]
+    [InlineData(MissionScheduleFailure.SearchInconclusive)]
+    public void SchedulingUiDoesNotInventSpecificFailureDiagnosis(MissionScheduleFailure reason)
+    {
+        var explanation = ScheduleFailureExplanation.Describe(reason);
+
+        Assert.Contains(reason == MissionScheduleFailure.NoFeasibleRoute ? "does not identify a single" : "inconclusive", explanation);
     }
 
     [Fact]

@@ -59,7 +59,7 @@ dotnet run --no-build --project src/Chronos.Cli -- interactive
 dotnet run --no-build --project src/Chronos.Cli -- scenario-validate testdata/scenarios/route-blocked.json
 dotnet run --no-build --project src/Chronos.Cli -- scenario-run testdata/scenarios/food-shortage.json --mode simulate
 dotnet run --no-build --project src/Chronos.Cli -- pulse-preview testdata/scenarios/route-blocked.json 1
-dotnet run -c Release --project src/Chronos.Web --no-launch-profile --urls http://localhost:5080
+dotnet run -c Release --project src/Chronos.Web --launch-profile http --urls http://localhost:5080
 ```
 
 The example prints four locations, four routes (three available), one spacecraft, one mission, one infrastructure option and one unapplied event. No arguments also select the example; invalid commands return exit code 1. Initial test-package restore requires NuGet access. Build servers are disabled in these commands because sandboxed build-server startup stalled during development.
@@ -246,4 +246,4 @@ Keep actual source authorship and commit history transparent. Do not fabricate c
 
 ## Phase 12 — local web experience
 
-Run `dotnet run -c Release --project src/Chronos.Web --no-launch-profile --urls http://localhost:5080` from the repository root, then open `http://localhost:5080`. The Blazor UI runs against a per-circuit scenario workspace; Cytoscape.js and Chart.js are included locally. Start with Demo Guide for the deterministic presentation sequence and Reset Demo to reload the route example. See [Phase 12 documentation](docs/phase-12-web-visualization.md) for features, limitations, verification and the route-block demonstration.
+Run `dotnet run -c Release --project src/Chronos.Web --launch-profile http --urls http://localhost:5080` from the repository root, then open `http://localhost:5080`. The HTTP launch profile sets Development mode so the .NET static web asset manifest serves the generated Blazor CSS and JavaScript assets during local runs. The Blazor UI runs against a per-circuit scenario workspace; Cytoscape.js and Chart.js are included locally. Start with Demo Guide for the deterministic presentation sequence and Reset Demo to reload the route example. See [Phase 12 documentation](docs/phase-12-web-visualization.md) for features, limitations, verification and the route-block demonstration.

@@ -33,10 +33,10 @@ From the repository root with .NET 10 installed:
 
 ```sh
 dotnet restore
-dotnet run -c Release --project src/Chronos.Web --no-launch-profile --urls http://localhost:5080
+dotnet run -c Release --project src/Chronos.Web --launch-profile http --urls http://localhost:5080
 ```
 
-Open `http://localhost:5080`. Stop the process with Ctrl+C. For a fixed smoke-test address use `--urls http://127.0.0.1:5087`.
+Open `http://localhost:5080`. Stop the process with Ctrl+C. For a fixed smoke-test address use `--urls http://127.0.0.1:5087`. Keep `--launch-profile http` for local source runs: it sets the Development environment and loads the development static-web-assets manifest. Running the source project with `--no-launch-profile` switches to Production; in the tested `dotnet run` setup that caused generated scoped CSS, component JavaScript and Blazor framework JavaScript requests to return 500. These files are build/static-web assets and should not be copied into `wwwroot`.
 
 ## Tests and verification
 
@@ -48,10 +48,10 @@ Final verification for this phase:
 dotnet restore
 dotnet build Chronos.slnx -c Release --disable-build-servers
 dotnet test Chronos.slnx -c Release --disable-build-servers
-dotnet run -c Release --no-build --project src/Chronos.Web --no-launch-profile --urls http://127.0.0.1:5087
+dotnet run -c Release --no-build --project src/Chronos.Web --launch-profile http --urls http://127.0.0.1:5087
 ```
 
-The Release build completed with 0 warnings and 0 errors. The suite passed 247 tests, with 0 failures and 0 skipped. Local HTTP requests returned status 200 for `/`, `/galaxy`, `/cytoscape.min.js` and `/chart.umd.min.js`. Automated browser interaction was unavailable in this environment because computer-use permissions were not granted; the UI workflows below are manual verification steps and are not claimed as browser-tested.
+The Release build completed with 0 warnings and 0 errors. The suite passed 247 tests, with 0 failures and 0 skipped. Under the documented HTTP launch profile, local requests returned status 200 for `/`, `/galaxy`, `Chronos.Web.2c2gmhcmz2.styles.css`, `Components/Layout/ReconnectModal.razor.js`, `_framework/blazor.web.js`, and the app CSS. Automated browser interaction was unavailable in this environment because computer-use permissions were not granted; the UI workflows below are manual verification steps and are not claimed as browser-tested.
 
 ## Manual presentation walkthrough
 

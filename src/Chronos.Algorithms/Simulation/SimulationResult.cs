@@ -23,10 +23,15 @@ public sealed class SimulationResult
     public MissionScheduleResult? FinalPlan { get; }
     public SimulationScore Score { get; }
     public SimulationStatistics Statistics { get; }
+    public SimulationReplanningStrategyKind ReplanningStrategy { get; }
+    public IReadOnlyList<SimulationReplanningDiagnostic> ReplanningDiagnostics { get; }
+    public SimulationReplanningSummary ReplanningSummary { get; }
 
     internal SimulationResult(GalaxyGraph galaxy, IEnumerable<Spacecraft> ships, IEnumerable<Mission> missions,
         IEnumerable<SimulationCheckpoint> checkpoints, MissionScheduleResult? finalPlan, SimulationScore score,
-        SimulationStatistics statistics)
+        SimulationStatistics statistics, SimulationReplanningStrategyKind replanningStrategy,
+        IEnumerable<SimulationReplanningDiagnostic> replanningDiagnostics,
+        SimulationReplanningSummary replanningSummary)
     {
         Galaxy = galaxy;
         AvailableSpacecraft = Array.AsReadOnly(ships.OrderBy(ship => ship.Id).ToArray());
@@ -35,5 +40,8 @@ public sealed class SimulationResult
         FinalPlan = finalPlan;
         Score = score;
         Statistics = statistics;
+        ReplanningStrategy = replanningStrategy;
+        ReplanningDiagnostics = Array.AsReadOnly(replanningDiagnostics.ToArray());
+        ReplanningSummary = replanningSummary;
     }
 }

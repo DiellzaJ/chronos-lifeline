@@ -18,9 +18,13 @@ public static class SimulationEngine
 
     private sealed record Shipment(MissionAssignment Assignment, Spacecraft Ship, double FuelAfter);
 
-    public static SimulationResult Run(SimulationScenario scenario)
+    public static SimulationResult Run(SimulationScenario scenario) =>
+        Run(scenario, new GlobalBaselineReplanningStrategy());
+
+    public static SimulationResult Run(SimulationScenario scenario, ISimulationReplanningStrategy replanningStrategy)
     {
         ArgumentNullException.ThrowIfNull(scenario);
+        ArgumentNullException.ThrowIfNull(replanningStrategy);
         var started = Stopwatch.GetTimestamp();
         var graph = SimulationScenario.Clone(scenario.Galaxy);
         var ships = scenario.Spacecraft.ToDictionary(ship => ship.Id);
@@ -38,6 +42,7 @@ public static class SimulationEngine
             queue.Enqueue(new(QueueKind.Dynamic, Event: item), (item.OccursAtHours, (int)QueueKind.Dynamic, item.Id));
 
         var checkpoints = new List<SimulationCheckpoint>();
+        var replanningDiagnostics = new List<SimulationReplanningDiagnostic>();
         MissionScheduleResult? finalPlan = null;
         var now = 0d;
         var accountedHours = 0d;
@@ -63,11 +68,24 @@ public static class SimulationEngine
                 Math.Max(now, ship.AvailableAtHours), ship.Reliability, ship.OperatingCostPerHour,
                 ship.Capabilities)).ToArray();
             var replanStarted = Stopwatch.GetTimestamp();
-            var report = MissionScheduler.Schedule(graph, availableShips, missions.Values, scenario.Scheduling);
-            finalPlan = report.FirstFeasibleBaseline;
+            var priorPlan = finalPlan;
+            var activeBefore = priorPlan?.Assignments.ToDictionary(item => item.Mission.Id);
+            var outcome = replanningStrategy.Replan(new SimulationReplanningRequest(graph,
+                availableShips, missions.Values.OrderBy(item => item.Id).ToArray(), priorPlan,
+                eventId.HasValue ? scenario.Events.First(item => item.Id == eventId.Value) : null,
+                now, scenario.Scheduling));
+            finalPlan = outcome.Plan;
             replans++;
             var elapsed = Stopwatch.GetElapsedTime(replanStarted);
             replanTicks = checked(replanTicks + elapsed.Ticks);
+            var changed = CountChangedAssignments(activeBefore, finalPlan.Assignments);
+            var feasible = !finalPlan.Unscheduled.Any(item =>
+                item.Mission.State is MissionState.Pending or MissionState.Assigned);
+            replanningDiagnostics.Add(new(replanningStrategy.Kind, eventId,
+                eventType, now, outcome.AffectedMissions, outcome.PreservedMissions,
+                changed, outcome.UsedLocalizedRepair, outcome.UsedFullReplan,
+                outcome.FallbackReason, feasible, elapsed,
+                finalPlan.Assignments.Select(ToAssignmentSnapshot).ToArray()));
             foreach (var assignment in finalPlan.Assignments)
                 missions[assignment.Mission.Id] = CopyState(assignment.Mission, MissionState.Assigned);
 
@@ -140,8 +158,43 @@ public static class SimulationEngine
         var elapsedTotal = Stopwatch.GetElapsedTime(started);
         var stats = new SimulationStatistics(eventsHandled, replans, dispatched, completed, failed,
             unsupported, shortage, waste, elapsedTotal, TimeSpan.FromTicks(replanTicks));
-        return new SimulationResult(graph, ships.Values, missions.Values, checkpoints, finalPlan, score, stats);
+        var replanningSummary = new SimulationReplanningSummary(
+            replanningDiagnostics.Count(item => item.UsedFullReplan),
+            replanningDiagnostics.Count(item => item.UsedLocalizedRepair),
+            replanningDiagnostics.Count(item => item.FallbackReason is not null),
+            replanningDiagnostics.Count(item => item.Feasible),
+            replanningDiagnostics.Count(item => !item.Feasible),
+            TimeSpan.FromTicks(replanningDiagnostics.Sum(item => item.Elapsed.Ticks)));
+        return new SimulationResult(graph, ships.Values, missions.Values, checkpoints, finalPlan, score, stats,
+            replanningStrategy.Kind, replanningDiagnostics, replanningSummary);
     }
+
+    private static int CountChangedAssignments(Dictionary<int, MissionAssignment>? previous,
+        IEnumerable<MissionAssignment> current)
+    {
+        if (previous is null) return current.Count();
+        var changed = 0;
+        foreach (var assignment in current)
+        {
+            if (!previous.TryGetValue(assignment.Mission.Id, out var old) ||
+                old.SpacecraftId != assignment.SpacecraftId ||
+                !old.DeliveryLeg.RouteIds.SequenceEqual(assignment.DeliveryLeg.RouteIds) ||
+                !NullableRouteIdsEqual(old.PositioningLeg, assignment.PositioningLeg) ||
+                old.DepartureHours != assignment.DepartureHours ||
+                old.ArrivalHours != assignment.ArrivalHours)
+                changed++;
+        }
+        return changed;
+
+        static bool NullableRouteIdsEqual(ScheduleLeg? left, ScheduleLeg? right) =>
+            left is null ? right is null : right is not null && left.RouteIds.SequenceEqual(right.RouteIds);
+    }
+
+    private static SimulationAssignmentSnapshot ToAssignmentSnapshot(MissionAssignment assignment) => new(
+        assignment.Mission.Id, assignment.SpacecraftId,
+        Array.AsReadOnly(assignment.PositioningLeg?.RouteIds.ToArray() ?? []),
+        Array.AsReadOnly(assignment.DeliveryLeg.RouteIds.ToArray()),
+        assignment.DepartureHours, assignment.ArrivalHours);
 
     private static void ApplyEvent(DynamicEvent item, GalaxyGraph graph, Dictionary<int, Spacecraft> ships,
         Dictionary<int, Mission> missions, Dictionary<int, Shipment> inFlight,

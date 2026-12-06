@@ -38,6 +38,23 @@ public sealed class ScenarioWorkspace
     }
 
     public ScenarioEditResult UpdateLocation(Location replacement) => EditGraph(graph => graph.UpdateLocation(replacement));
+
+    /// <summary>Adds one location to a cloned working graph and commits only if the complete snapshot validates.</summary>
+    public ScenarioEditResult AddLocation(Location location)
+    {
+        ArgumentNullException.ThrowIfNull(location);
+        if (location.Id <= 0) return new(false, Revision, "New location IDs must be positive integers.");
+        return EditGraph(graph => graph.AddLocation(location));
+    }
+
+    /// <summary>Adds one directed route to a cloned working graph and commits only if the complete snapshot validates.</summary>
+    public ScenarioEditResult AddRoute(Route route)
+    {
+        ArgumentNullException.ThrowIfNull(route);
+        if (route.Id <= 0) return new(false, Revision, "New route IDs must be positive integers.");
+        return EditGraph(graph => graph.AddRoute(route));
+    }
+
     public ScenarioEditResult UpdateRoute(Route replacement)
     {
         ArgumentNullException.ThrowIfNull(replacement);

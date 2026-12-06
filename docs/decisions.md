@@ -10,6 +10,12 @@
 
 ## Phase 12 — web presentation layer
 
+### Interactive graph creation
+
+- Scenario Studio adds locations and directed routes by cloning the current working graph, applying the existing `GalaxyGraph` insertion validation, constructing a fully validated candidate `ScenarioSnapshot`, and swapping only on success. Rejected additions leave the working snapshot, revision, baseline, and prior run untouched. A successful addition follows the workspace's normal revision and cache invalidation rules. Because candidate creation copies and validates the complete scenario, each add costs O(V+E+S+M+I+X) time and memory in addition to the browser form; this favors atomic edits and reuse of existing validators over in-place rollback logic.
+- New UI-created location and route IDs must be positive. Suggestions scan existing IDs (and pending discovered-location IDs for locations) for the first unused positive integer; graph IDs remain sparse and stable. Manual collisions, nonpositive IDs, and missing route endpoints are rejected by the workspace/graph validators. Parallel routes are distinguished by route ID, and an added route is one-way; the user must add a second route for reverse travel.
+- Location creation exposes the full `Location` fields and optional initial inventory; route creation exposes all `RouteMetrics` fields. The forms use domain-validated defaults, report the created IDs/endpoints and availability, and notify the scoped `ScenarioSession` so graph and route pages observe the new immutable snapshot. Full scenario JSON v1 already serializes the complete topology, so no format change is needed.
+
 ### Phase 12 UX feedback pass
 
 - Web actions share a consistent accessible feedback state that includes the scenario revision and submitted inputs when available. This keeps result provenance visible without moving algorithm orchestration out of the existing service layer.

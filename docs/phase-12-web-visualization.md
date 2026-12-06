@@ -68,7 +68,7 @@ The Release build completed with 0 warnings and 0 errors. The suite passed 247 t
 ## Limitations
 
 - The graph is a bounded display projection, not a full-scale renderer. The first stable-ID window is shown; there is no neighborhood pagination/expansion yet.
-- Scenario Studio’s direct inventory editor currently exposes Food and Medicine, and the event editor can add route-change events and remove listed event types. All Phase 11 typed events remain importable/exportable using the full v1 scenario JSON.
+- The direct inventory editor exposes the resource types present at the selected location. The event editor can add route-change events and remove listed event types. All Phase 11 typed events remain importable/exportable using the full v1 scenario JSON.
 - The base forecast result is a scalar projection; no time-series visualization is available. Chart.js is limited to discrete simulation checkpoint counts.
 - Scenario and solver state is held in server memory per browser circuit and is lost when that circuit ends. This demo has no auth or persistence and should not be exposed as a multi-user public service.
 - The simulator’s own Phase 8 modeling limits remain: global scheduler re-planning and direct delivery legs only. PULSE remains independent.

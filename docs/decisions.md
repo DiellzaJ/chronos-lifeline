@@ -2,6 +2,14 @@
 
 ## Phase 12 — web presentation layer
 
+### Phase 12 QA corrections
+
+- Treat each immutable `ScenarioSnapshot` instance as the graph component's refresh key. `GraphRevision` is local to graph construction and may repeat after a workspace edit rebuilds a snapshot, so it cannot uniquely identify changed display data.
+- Raise a separate `ScenarioChanged` session signal for scenario edits and loads. Algorithm run recording continues to raise only the general UI signal; route, logistics, simulation and PULSE pages clear cached output when scenario inputs change.
+- Importing JSON starts a new custom workspace with the imported snapshot as both baseline and working copy. This keeps baseline comparisons within one scenario and avoids querying unrelated IDs.
+- Initialize Scenario Studio editors from the loaded snapshot before first render, use 64-bit population values, and offer resources present in the selected location. Entity selectors reload only that entity's draft fields.
+- Style available and blocked graph edges with explicit boolean selectors so their visual state is clear in both directions.
+
 - `Chronos.Web` is a .NET 10 Blazor Web App using Interactive Server rendering. Mutable scenario state is registered scoped: a `ScenarioSession` owns one Phase 11 `ScenarioWorkspace` per Blazor circuit. No process-wide mutable scenario state, database, or authentication layer is added for this local academic demo.
 - `ChronosWebService` is an orchestration adapter only. Routing, forecasting, allocation, scheduling, infrastructure, simulation, PULSE, and full scenario JSON are delegated to Phase 11's `ScenarioExecutionService` / `ScenarioJson`; UI code does not reimplement these algorithms.
 - The browser graph is Cytoscape.js with stable numeric IDs stringified only for Cytoscape's element keys. The renderer projects at most 300 ID-sorted locations and 1,500 routes; it reports truncation and never changes the full graph used by algorithms. A stable ID-ordered circular seed layout prevents collinear fixture coordinates and avoids fresh random map positions.

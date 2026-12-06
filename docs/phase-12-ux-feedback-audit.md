@@ -22,6 +22,12 @@ The reported “buttons do nothing” experience was mostly a feedback problem: 
 - Galaxy filters are identified as display-only; graph actions expose status feedback; labels now hide the SVG node and edge text using `text-opacity`.
 - Added focused regression tests for scoped Route Lab preference, modeled resource choices, empty allocation demand, and cautious scheduler failure wording.
 
+### Route Lab algorithm selector follow-up
+
+- Root cause: the dropdown bound to a `bool`, while the result panel inferred implementation identity from `RouteSearchResult.Heuristic`. A* reports a zero heuristic for some valid cases, so the UI could label A* as Dijkstra; the native selector also had no stable string value to bind and display reliably.
+- The selector now uses `dijkstra` / `astar` values mapped to an enum persisted in the scoped `ScenarioSession`. `RouteLabRun` dispatches through the existing scenario adapter to the selected router and carries the chosen implementation identity alongside the result. Comparison rows are rendered as actual table cells.
+- A* zero-heuristic explanations retain the backend enum and say that priorities behave like Dijkstra's for that case. Starting a new run or comparison clears earlier output first, so an earlier result cannot remain presented as the current run.
+
 ## Browser checks performed
 
 Tests used a separate Chrome tab on a local QA server at `http://localhost:5088`; the other app tab on port 5080 was left untouched.
@@ -34,6 +40,10 @@ Tests used a separate Chrome tab on a local QA server at `http://localhost:5088`
 | Cross-page route state | Sidebar navigation retained revision 1. Route Lab then returned cost 8 through Route 12. The graph showed the blocked edge in red/dashed styling. |
 | Galaxy Labels | Reproduced the bug: Labels Off left “Haven” and route labels visible. After the renderer fix and reload, Labels Off hid both node names and route IDs while leaving nodes and edges visible; the status said graph data was unchanged. |
 | Example load / reset | Loading Route blocked prompted for confirmation, reset the baseline and working scenario to revision 0, and showed a success status. |
+| Algorithm selection and distance | On the Route blocked fixture, selected Dijkstra and ran: feedback and result both said Dijkstra, cost 5. Selected A* and ran: both said A*, cost 5; the detail retained `ZeroUnsafeGeometry` and its zero-heuristic explanation. |
+| Fuel Consumption | Selected Fuel consumption and ran Dijkstra, then A*: each reported its selected implementation and returned cost 4 through Route 12. A* reported `ZeroNoDistanceWeight`; the comparison exposed that heuristic status. |
+| Compare and highlight | Clicked Compare with A* selected: the selection remained A*, feedback said both implementations ran independently, and the valid table exposed one Dijkstra row and one A* row with ten cells each. Selected each highlight radio and confirmed the main result identity changed to the chosen algorithm. |
+| Clear stale results and navigation | Changing algorithm/objective cleared the prior result. Selected A* and navigated to Overview and back; the selector remained A* in the same browser circuit. |
 
 The browser session and UI automation path were available, so no HTTP-only inference was used for these findings. This was a focused manual regression pass, not exhaustive execution of every button in every page. The following flows remain unverified manually in this pass: every graph control (Fit/Reset/search/filter/node/edge/path selection), the full stock-30 forecast sequence, allocation flow and empty-demand UI, all cargo-capacity edits, event-to-simulation separation, infrastructure planner, chronological simulation, PULSE fallbacks, and persistence behavior after an explicit page refresh. Their code paths are covered only to the extent stated by automated tests below; no browser pass is claimed for them.
 
@@ -41,7 +51,7 @@ The browser session and UI automation path were available, so no HTTP-only infer
 
 - `dotnet restore Chronos.slnx` — succeeded; all projects were up to date.
 - `dotnet build Chronos.slnx -c Release --disable-build-servers` — succeeded, 0 warnings and 0 errors.
-- `dotnet test Chronos.slnx -c Release --disable-build-servers` — succeeded, 258 passed, 0 failed, 0 skipped.
+- `dotnet test Chronos.slnx -c Release --disable-build-servers` — succeeded, 260 passed, 0 failed, 0 skipped.
 
 ## Limitations
 

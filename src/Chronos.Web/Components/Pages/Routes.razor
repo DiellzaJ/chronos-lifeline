@@ -11,10 +11,10 @@
 
 <section class="panel">
     <div class="field-grid">
-        <label class="field">Origin<select @bind="Origin" @bind:after="InputsChanged"><option value="0">Select origin</option>@foreach (var l in Session.Working.Locations) { <option value="@l.Id">@l.Name · @l.Id</option> }</select></label>
-        <label class="field">Destination<select @bind="Destination" @bind:after="InputsChanged"><option value="0">Select destination</option>@foreach (var l in Session.Working.Locations) { <option value="@l.Id">@l.Name · @l.Id</option> }</select></label>
-        <label class="field">Algorithm<select @bind="UseAStar" @bind:after="AlgorithmChanged"><option value="false">Dijkstra</option><option value="true">A*</option></select></label>
-        <label class="field">Objective<select @bind="Metric" @bind:after="InputsChanged"><option value="Distance">Distance (abstract units)</option><option value="TravelTime">Travel time (simulation hours)</option><option value="FuelConsumption">Fuel consumption (fuel units)</option></select></label>
+        <label class="field">Origin<select @bind="Origin" @bind:after="InputsChanged" disabled="@Busy"><option value="0">Select origin</option>@foreach (var l in Session.Working.Locations) { <option value="@l.Id">@l.Name · @l.Id</option> }</select></label>
+        <label class="field">Destination<select @bind="Destination" @bind:after="InputsChanged" disabled="@Busy"><option value="0">Select destination</option>@foreach (var l in Session.Working.Locations) { <option value="@l.Id">@l.Name · @l.Id</option> }</select></label>
+        <label class="field">Algorithm<select @bind="AlgorithmValue" @bind:after="AlgorithmChanged" disabled="@Busy" aria-label="Route search algorithm"><option value="dijkstra">Dijkstra</option><option value="astar">A*</option></select></label>
+        <label class="field">Objective<select @bind="Metric" @bind:after="InputsChanged" disabled="@Busy"><option value="Distance">Distance (abstract units)</option><option value="TravelTime">Travel time (simulation hours)</option><option value="FuelConsumption">Fuel consumption (fuel units)</option></select></label>
     </div>
     <div class="toolbar">
         <button class="btn primary" @onclick="Run" disabled="@(Busy || Origin == 0 || Destination == 0)" title="@(Busy ? "Wait for the current search to finish." : Origin == 0 || Destination == 0 ? "Select both an origin and destination first." : "Run the selected algorithm on the current scenario revision.")">@(Busy ? "Running route search…" : "Run Algorithm")</button>
@@ -39,7 +39,7 @@
         {
             <h3>@(Result.IsReachable ? "Route found" : "Destination unreachable") · @(ResultWasComparison ? "selected comparison result" : "latest run")</h3>
             <div class="status-rows">
-                <div><span>Algorithm</span><b>@(Result.Heuristic == RouteHeuristic.ZeroDisabled ? "Dijkstra" : "A*")</b></div>
+                <div><span>Algorithm</span><b>@AlgorithmName(ResultAlgorithm)</b></div>
                 <div><span>Origin → destination</span><b>@LocationName(Result.OriginId) → @LocationName(Result.DestinationId)</b></div>
                 <div><span>Objective</span><b>@MetricName(Result.Metric) (@UnitFor(Result.Metric))</b></div>
                 <div><span>Total cost</span><b>@(Result.TotalCost?.ToString("0.###") ?? "—") @UnitFor(Result.Metric)</b></div>
@@ -51,7 +51,7 @@
                 <div title="Queue records ignored because a better label had already replaced them."><span>Stale entries ⓘ</span><b>@Result.Statistics.StaleQueueEntries</b></div>
                 <div><span>Measured algorithm time</span><b>@Result.Statistics.Elapsed.TotalMilliseconds.ToString("0.###") ms</b></div>
             </div>
-            @if (Result.Heuristic != RouteHeuristic.ZeroDisabled)
+            @if (ResultAlgorithm == RouteLabAlgorithm.AStar)
             {
                 <div class="notice" title="Exact backend value: @Result.Heuristic">A* heuristic: <b>@HeuristicExplanation(Result.Heuristic)</b><br /><small>Backend status: <code>@Result.Heuristic</code></small></div>
             }
@@ -64,7 +64,7 @@
 {
     <section class="panel route-comparison" style="margin-top:14px" id="route-comparison">
         <span class="eyebrow">SAME SNAPSHOT · REV @CompareRevision</span><h3>Dijkstra vs A*</h3>
-        <p class="comparison-delta">@(DResult.TotalCost == AResult.TotalCost ? "Both algorithms returned identical cost." : "The algorithms returned different costs; inspect reachability and paths below.")</p>
+        <p class="comparison-delta">@(DResult.TotalCost == AResult.TotalCost ? "Both implementations were executed independently and returned the same cost." : "The implementations returned different costs; inspect reachability and paths below.")</p>
         <div class="comparison-choice" role="group" aria-label="Choose route to highlight">
             <span>Highlight on galaxy:</span>
             <label><input type="radio" name="comparison-highlight" checked="@(!ComparisonHighlightAStar)" @onchange="() => SelectComparison(false)" /> Dijkstra</label>
@@ -72,8 +72,8 @@
         </div>
         <p class="subtle">A* heuristic behavior: @HeuristicExplanation(AResult.Heuristic) <span title="Exact backend heuristic enum">Backend: @AResult.Heuristic</span></p>
         <div class="table-wrap"><table class="data-table"><thead><tr><th>Algorithm</th><th>Reachability</th><th>Cost</th><th>Path / route IDs</th><th>Settled</th><th>Edges examined</th><th>Relaxations</th><th>Stale entries</th><th>Measured time</th><th>Heuristic</th></tr></thead><tbody>
-            @ComparisonRow("Dijkstra", DResult)
-            @ComparisonRow("A*", AResult)
+            <tr><td>Dijkstra</td><td>@(DResult.IsReachable ? "Yes" : "No")</td><td>@(DResult.TotalCost?.ToString("0.###") ?? "—")</td><td>@PathText(DResult)</td><td>@DResult.Statistics.NodesSettled</td><td>@DResult.Statistics.EdgesExamined</td><td>@DResult.Statistics.RelaxationAttempts / @DResult.Statistics.SuccessfulRelaxations</td><td>@DResult.Statistics.StaleQueueEntries</td><td>@DResult.Statistics.Elapsed.TotalMilliseconds.ToString("0.###") ms</td><td>Not applicable</td></tr>
+            <tr><td>A*</td><td>@(AResult.IsReachable ? "Yes" : "No")</td><td>@(AResult.TotalCost?.ToString("0.###") ?? "—")</td><td>@PathText(AResult)</td><td>@AResult.Statistics.NodesSettled</td><td>@AResult.Statistics.EdgesExamined</td><td>@AResult.Statistics.RelaxationAttempts / @AResult.Statistics.SuccessfulRelaxations</td><td>@AResult.Statistics.StaleQueueEntries</td><td>@AResult.Statistics.Elapsed.TotalMilliseconds.ToString("0.###") ms</td><td title="Exact backend heuristic enum">@AResult.Heuristic</td></tr>
         </tbody></table></div>
         <div class="notice">Times are measured inside each algorithm call. One run is an observation, not evidence that either algorithm is generally faster. Both queries used the same immutable snapshot, endpoints and objective. Routing filters unavailable routes, but does not enforce spacecraft or cargo feasibility.</div>
     </section>
@@ -84,7 +84,8 @@
 @code {
     private int Origin = 1, Destination = 3;
     private RouteMetric Metric = RouteMetric.Distance;
-    private bool UseAStar { get => Session.RouteLabUsesAStar; set => Session.SetRouteLabAlgorithm(value); }
+    private string AlgorithmValue { get => RouteLabAlgorithmSelection.ToValue(Session.RouteLabAlgorithm); set => Session.SetRouteLabAlgorithm(value); }
+    private RouteLabAlgorithm ResultAlgorithm { get; set; } = RouteLabAlgorithm.Dijkstra;
     private bool Busy, ResultWasComparison, ComparisonHighlightAStar;
     private RouteSearchResult? Result, DResult, AResult;
     private long CompareRevision = -1;
@@ -95,14 +96,16 @@
     protected override void OnInitialized() { Session.ScenarioChanged += ScenarioChanged; NormalizeInputs(); }
     private void ScenarioChanged() { Invalidate("Scenario changed; rerun the route query on the current snapshot."); NormalizeInputs(); _ = InvokeAsync(StateHasChanged); }
     private void NormalizeInputs() { var locations = Session.Working.Locations; Origin = locations.FirstOrDefault(x => x.Id == Origin)?.Id ?? locations.FirstOrDefault()?.Id ?? 0; Destination = locations.FirstOrDefault(x => x.Id == Destination)?.Id ?? locations.Skip(1).FirstOrDefault()?.Id ?? Origin; }
-    private void AlgorithmChanged() { Session.SetRouteLabAlgorithm(UseAStar); InputsChanged(); }
+    private void AlgorithmChanged() => InputsChanged();
     private void InputsChanged() => Invalidate("Inputs changed; prior results were cleared.");
     private void Invalidate(string message)
     {
         Result = DResult = AResult = null; ResultWasComparison = false; Highlighted = Array.Empty<int>(); Playback = 0; CompareRevision = -1;
         Feedback = new(ActionFeedbackStatus.Warning, "Route query cleared", message, Session.Working.Name, Session.Revision, InputsText());
     }
-    private string InputsText() => $"{LocationName(Origin)} → {LocationName(Destination)} · {MetricName(Metric)} · {(UseAStar ? "A*" : "Dijkstra")}";
+    private string InputsText() => $"{LocationName(Origin)} → {LocationName(Destination)} · {MetricName(Metric)} · {AlgorithmName(Session.RouteLabAlgorithm)}";
+    private static string AlgorithmName(RouteLabAlgorithm algorithm) => algorithm == RouteLabAlgorithm.AStar ? "A*" : "Dijkstra";
+    private string PathText(RouteSearchResult result) => $"{string.Join(" → ", result.LocationIds.Select(LocationName))} · routes {string.Join(", ", result.RouteIds)}";
     private static string UnitFor(RouteMetric metric) => metric switch { RouteMetric.Distance => "distance units", RouteMetric.TravelTime => "simulation hours", _ => "fuel units" };
     private static string MetricName(RouteMetric metric) => metric switch { RouteMetric.Distance => "Distance", RouteMetric.TravelTime => "Travel time", _ => "Fuel consumption" };
     private string LocationName(int id) => Session.Working.Locations.FirstOrDefault(x => x.Id == id)?.Name ?? $"location {id}";
@@ -110,52 +113,46 @@
     {
         RouteHeuristic.ZeroUnsafeGeometry => "The geometric heuristic could not be validated as safe, so A* used a zero heuristic. In this case its search priorities behave like Dijkstra.",
         RouteHeuristic.ZeroWormhole => "A wormhole prevents validation of the geometric lower bound, so A* used a zero heuristic; priorities behave like Dijkstra.",
-        RouteHeuristic.ZeroNoDistanceWeight => "The objective has no distance weight, so A* used a zero heuristic.",
+        RouteHeuristic.ZeroNoDistanceWeight => "The objective has no distance weight, so A* used a zero heuristic; its priorities behave like Dijkstra's in this case.",
         RouteHeuristic.ValidatedEuclidean => "The geometric heuristic passed the route lower-bound checks for this query.",
         _ => "A* ran with a zero heuristic."
-    };
-    private RenderFragment ComparisonRow(string name, RouteSearchResult r) => b =>
-    {
-        b.OpenElement(0, "tr"); b.AddContent(1, name); b.AddContent(2, r.IsReachable ? "Yes" : "No");
-        b.AddContent(3, r.TotalCost?.ToString("0.###") ?? "—");
-        b.AddContent(4, $"{string.Join(" → ", r.LocationIds)} · routes {string.Join(", ", r.RouteIds)}");
-        b.AddContent(5, r.Statistics.NodesSettled); b.AddContent(6, r.Statistics.EdgesExamined);
-        b.AddContent(7, $"{r.Statistics.RelaxationAttempts} / {r.Statistics.SuccessfulRelaxations}");
-        b.AddContent(8, r.Statistics.StaleQueueEntries); b.AddContent(9, $"{r.Statistics.Elapsed.TotalMilliseconds:0.###} ms");
-        b.AddContent(10, name == "A*" ? r.Heuristic : "Not applicable"); b.CloseElement();
     };
     private async Task Run()
     {
         if (Busy) return;
-        var snapshot = Session.Working; var revision = Session.Revision; var inputs = InputsText(); var astar = UseAStar; Busy = true;
-        Feedback = ActionFeedbackState.Running("Route search", snapshot.Name, revision, inputs); await InvokeAsync(StateHasChanged);
+        var snapshot = Session.Working; var revision = Session.Revision; var origin = Origin; var destination = Destination; var metric = Metric; var algorithm = Session.RouteLabAlgorithm; var inputs = InputsText(); Busy = true;
+        Result = DResult = AResult = null; ResultWasComparison = false; Highlighted = Array.Empty<int>(); Playback = 0; CompareRevision = -1;
+        Feedback = ActionFeedbackState.Running($"{AlgorithmName(algorithm)} route search", snapshot.Name, revision, inputs); await InvokeAsync(StateHasChanged);
         try
         {
-            var result = await Task.Run(() => Engine.Route(snapshot, Origin, Destination, Metric, astar));
+            var run = await Task.Run(() => RouteLabRun.Execute(snapshot, origin, destination, metric, algorithm));
+            var result = run.Result; ResultAlgorithm = run.Algorithm;
             Result = result; DResult = AResult = null; ResultWasComparison = false; Playback = result.RouteIds.Count; Highlighted = result.RouteIds;
-            Session.RecordRun(result); Feedback = ActionFeedbackState.Success("Route search", result.IsReachable ? "Route search completed successfully." : "Search completed; the destination is unreachable in this snapshot.", snapshot.Name, revision, inputs, result.Statistics.Elapsed);
+            Session.RecordRun(result); Feedback = ActionFeedbackState.Success($"{AlgorithmName(run.Algorithm)} route search", result.IsReachable ? $"{AlgorithmName(run.Algorithm)} completed successfully." : $"{AlgorithmName(run.Algorithm)} completed; the destination is unreachable in this snapshot.", snapshot.Name, revision, inputs, result.Statistics.Elapsed);
         }
-        catch (Exception e) { Result = null; Highlighted = Array.Empty<int>(); Feedback = ActionFeedbackState.Failure("Route search", e.Message, snapshot.Name, revision, inputs); }
+        catch (Exception e) { Result = null; Highlighted = Array.Empty<int>(); Feedback = ActionFeedbackState.Failure($"{AlgorithmName(algorithm)} route search", e.Message, snapshot.Name, revision, inputs); }
         finally { Busy = false; }
     }
     private async Task Compare()
     {
         if (Busy) return;
         var snapshot = Session.Working; var revision = Session.Revision; var inputs = $"{LocationName(Origin)} → {LocationName(Destination)} · {MetricName(Metric)}"; Busy = true;
+        Result = DResult = AResult = null; ResultWasComparison = false; Highlighted = Array.Empty<int>(); Playback = 0; CompareRevision = -1;
         Feedback = ActionFeedbackState.Running("Dijkstra vs A* comparison", snapshot.Name, revision, inputs); await InvokeAsync(StateHasChanged);
         try
         {
-            var pair = await Task.Run(() => (Dijkstra: Engine.Route(snapshot, Origin, Destination, Metric), AStar: Engine.Route(snapshot, Origin, Destination, Metric, true)));
-            DResult = pair.Dijkstra; AResult = pair.AStar; CompareRevision = revision; ComparisonHighlightAStar = UseAStar;
+            var origin = Origin; var destination = Destination; var metric = Metric;
+            var pair = await Task.Run(() => (Dijkstra: RouteLabRun.Execute(snapshot, origin, destination, metric, RouteLabAlgorithm.Dijkstra), AStar: RouteLabRun.Execute(snapshot, origin, destination, metric, RouteLabAlgorithm.AStar)));
+            DResult = pair.Dijkstra.Result; AResult = pair.AStar.Result; CompareRevision = revision; ComparisonHighlightAStar = Session.RouteLabAlgorithm == RouteLabAlgorithm.AStar;
             var selected = ComparisonHighlightAStar ? AResult : DResult; HighlightComparison(selected);
             Session.RecordRun(selected);
-            Feedback = ActionFeedbackState.Success("Dijkstra vs A* comparison", DResult.TotalCost == AResult.TotalCost ? "Comparison completed. Both algorithms returned the same cost." : "Comparison completed. Review both reachability and costs.", snapshot.Name, revision, inputs);
+            Feedback = ActionFeedbackState.Success("Dijkstra vs A* comparison", DResult.TotalCost == AResult.TotalCost ? "Both Dijkstra and A* were executed independently and returned the same cost." : "Both implementations were executed; review their reachability, costs and paths.", snapshot.Name, revision, inputs);
         }
         catch (Exception e) { DResult = AResult = null; Feedback = ActionFeedbackState.Failure("Dijkstra vs A* comparison", e.Message, snapshot.Name, revision, inputs); }
         finally { Busy = false; }
     }
     private void SelectComparison(bool astar) { ComparisonHighlightAStar = astar; HighlightComparison(astar ? AResult : DResult); }
-    private void HighlightComparison(RouteSearchResult? selected) { if (selected is null) return; Result = selected; ResultWasComparison = true; Playback = selected.RouteIds.Count; Highlighted = selected.RouteIds; }
+    private void HighlightComparison(RouteSearchResult? selected) { if (selected is null) return; Result = selected; ResultAlgorithm = ComparisonHighlightAStar ? RouteLabAlgorithm.AStar : RouteLabAlgorithm.Dijkstra; ResultWasComparison = true; Playback = selected.RouteIds.Count; Highlighted = selected.RouteIds; }
     private void ResetPlayback() { Playback = 0; HighlightCurrentPath(); }
     private void PreviousStep() { if (Playback > 0) Playback--; HighlightCurrentPath(); }
     private void NextStep() { if (Result is not null && Playback < Result.RouteIds.Count) Playback++; HighlightCurrentPath(); }

@@ -16,6 +16,7 @@
 - Route Lab comparisons capture one scenario snapshot and run both algorithms against it; the selected algorithm remains a scoped UI preference and controls only which path is highlighted.
 - Empty allocation demand is classified separately from satisfied demand, and generic `NoFeasibleRoute` results are explained at the level supported by backend evidence.
 - Cytoscape label visibility uses node/edge text opacity because setting an empty `label` style does not reliably hide rendered text.
+- Route Lab persists an explicit `Dijkstra` / `AStar` choice in the circuit-scoped `ScenarioSession`; HTML uses stable `dijkstra` / `astar` option values. Each executed result carries its dispatched algorithm identity separately from heuristic metadata, since A* may legitimately use a zero heuristic. The comparison invokes both named implementations and uses valid table cells for each result row.
 
 ### Phase 12 QA corrections
 

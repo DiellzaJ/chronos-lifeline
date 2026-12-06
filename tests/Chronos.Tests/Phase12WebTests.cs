@@ -39,16 +39,38 @@ public sealed class Phase12WebTests
     }
 
     [Fact]
-    public void RouteLabAlgorithmPreferencePersistsWithinItsScopedSessionOnly()
+    public void RouteLabAlgorithmPreferenceUsesExplicitValuesAndPersistsWithinItsScopedSessionOnly()
     {
         var first = new ScenarioSession();
         var second = new ScenarioSession();
-        first.SetRouteLabAlgorithm(true);
+        Assert.Equal("dijkstra", RouteLabAlgorithmSelection.ToValue(first.RouteLabAlgorithm));
+        first.SetRouteLabAlgorithm("astar");
         first.LoadExample("food-shortage");
 
-        Assert.True(first.RouteLabUsesAStar);
-        Assert.False(second.RouteLabUsesAStar);
+        Assert.Equal(RouteLabAlgorithm.AStar, first.RouteLabAlgorithm);
+        Assert.Equal("astar", RouteLabAlgorithmSelection.ToValue(first.RouteLabAlgorithm));
+        Assert.Equal(RouteLabAlgorithm.Dijkstra, second.RouteLabAlgorithm);
         Assert.Equal(0, first.Revision);
+        Assert.Throws<ArgumentException>(() => first.SetRouteLabAlgorithm("invalid"));
+    }
+
+    [Theory]
+    [InlineData(RouteMetric.Distance, RouteHeuristic.ZeroUnsafeGeometry)]
+    [InlineData(RouteMetric.FuelConsumption, RouteHeuristic.ZeroNoDistanceWeight)]
+    public void RouteLabRunnerDispatchesTheSelectedImplementationAndKeepsItsIdentity(RouteMetric metric, RouteHeuristic astarHeuristic)
+    {
+        var scenario = ScenarioExamples.CreateAll()["route-blocked"];
+
+        var dijkstra = RouteLabRun.Execute(scenario, 1, 3, metric, RouteLabAlgorithm.Dijkstra);
+        var astar = RouteLabRun.Execute(scenario, 1, 3, metric, RouteLabAlgorithm.AStar);
+
+        Assert.Equal(RouteLabAlgorithm.Dijkstra, dijkstra.Algorithm);
+        Assert.Equal(RouteLabAlgorithm.AStar, astar.Algorithm);
+        Assert.Equal(RouteHeuristic.ZeroDisabled, dijkstra.Result.Heuristic);
+        Assert.Equal(astarHeuristic, astar.Result.Heuristic);
+        Assert.Equal(dijkstra.Result.TotalCost, astar.Result.TotalCost);
+        Assert.True(dijkstra.Result.IsReachable);
+        Assert.True(astar.Result.IsReachable);
     }
 
     [Fact]

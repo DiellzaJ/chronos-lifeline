@@ -142,6 +142,16 @@ This roadmap covers the assignment end-to-end. Work sequentially. Phases 1–11 
 - Add web-layer tests, a deterministic demo guide and local running instructions.
 **Exit:** the web application builds and launches, screens call existing algorithms, automated tests pass, and documentation states the limits of the browser renderer and algorithm models.
 
+## Phase 13 — Autonomous integration and interactive operations
+**Status:** implementation complete; Chrome interaction verification remains outstanding because the app viewport rendered blank during the available browser check. See [Phase 13 integration log](phase-13-final-integration.md) and [evaluation/model review](phase-13-evaluation.md).
+
+- Compose existing forecast, allocation, scheduling, simulation and infrastructure methods in a reusable autonomous-planning pipeline; keep proposals distinct from executed outcomes.
+- Integrate global-baseline, full-improved and PULSE-backed replanning into chronological simulation with truthful repair/fallback diagnostics.
+- Add deterministic end-to-end evaluation, explicit travel-time stress cases, raw results and a review of the illustrative score against assignment requirements.
+- Expose the complete pipeline in the Web experience and a structured integrated CLI mode while preserving existing entry points.
+- Replace the README with a concise product overview and technical report.
+**Exit:** algorithm, library, CLI and Web changes are implemented and automated tests pass; browser interaction is still an unverified behavior per the Phase 13 work log.
+
 ## Commit discipline
 - Commit changes as logically completed, tested increments; avoid a single giant commit.
 - Do not artificially backdate commits, invent implementation history, or commit failed/unverified claims.

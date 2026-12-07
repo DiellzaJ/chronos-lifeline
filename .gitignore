@@ -25,3 +25,8 @@ coverage/
 .env.*
 !.env.example
 appsettings.Development.json
+
+# Local development instructions and phase planning notes
+/AGENTS.md
+/docs/
+/prompts/

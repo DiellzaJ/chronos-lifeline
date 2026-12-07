@@ -67,13 +67,13 @@ Open `http://localhost:5080`. The Autonomous Operations page runs the integrated
 | Dynamic simulation and PULSE | Event queue for chronological execution; dependency-indexed localized repair with plan validation and global fallback. | Simulator cost depends on events, missions and invoked planners. PULSE repair is bounded and heuristic; fallback preserves a full scheduling path. |
 | Autonomous integration | Forecast → allocation → flow decomposition → supply mission proposal → scheduling → simulation → infrastructure recommendation. | Composition of the stages above. Resource and mission proposals remain explicit until simulation execution confirms outcomes. |
 
-The graph and algorithm libraries are separate from parsing, CLI presentation, Web UI and evaluation. All examples and generated workloads use deterministic seeds. Complexity details, invariants, assumptions and test evidence are documented in the phase reports under `docs/`.
+The graph and algorithm libraries are separate from parsing, CLI presentation, Web UI and evaluation. All examples and generated workloads use deterministic seeds. Complexity details, invariants, assumptions and test evidence were recorded in the project's development reports.
 
 ## Correctness and evaluation
 
 The automated suite includes model and boundary validation, graph mutation and directionality, seeded routing comparisons with small reference oracles, allocation conservation checks, scheduler constraint cases, simulation event-ordering and cargo lifecycle tests, PULSE merge/fallback checks, scenario round-trips, and Phase 13 autonomous integration coverage.
 
-Reproducible evaluation commands and raw measurements are in `docs/phase-13-evaluation.md` and `results/`. Measurements cover generated route and scheduler workloads, PULSE fixtures, constrained-route pruning and a small end-to-end rescue scenario. They are workload-specific. The constrained-route ablation hit configured limits in both variants, whole-system experiments cover only the small tier, and the measured process peak working set was unavailable. Managed allocation is reported separately and is not peak memory. These results do not prove general speedups or extreme-scale scheduling/simulation performance.
+Reproducible evaluation commands and raw measurements are in `results/`. Measurements cover generated route and scheduler workloads, PULSE fixtures, constrained-route pruning and a small end-to-end rescue scenario. They are workload-specific. The constrained-route ablation hit configured limits in both variants, whole-system experiments cover only the small tier, and the measured process peak working set was unavailable. Managed allocation is reported separately and is not peak memory. These results do not prove general speedups or extreme-scale scheduling/simulation performance.
 
 The simulator's 0–100 score is a normalized quality index, not the professor's suggested final score `αQ − βT − γM − δR`. The assignment does not supply the coefficients or a peak-memory measurement protocol; quality, runtime and modeled outcomes are therefore reported separately rather than presented as that final score.
 
@@ -88,4 +88,4 @@ The simulator's 0–100 score is a normalized quality index, not the professor's
 - `tests/Chronos.Tests` — automated model, algorithm, integration and regression tests.
 - `testdata/scenarios` — deterministic editable scenario fixtures.
 
-See `docs/assignment-spec.txt` for the authoritative assignment, `docs/phases.md` for scope and phase history, and `docs/decisions.md` for recorded modeling decisions.
+The implementation follows the university assignment's directed-galaxy, resource, fleet, mission, infrastructure, event and algorithm-analysis requirements. Detailed assignment notes and phase design records are maintained in the local development workspace.

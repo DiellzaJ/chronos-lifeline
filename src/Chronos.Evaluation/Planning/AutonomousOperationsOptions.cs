@@ -14,13 +14,18 @@ public sealed class AutonomousOperationsOptions
     public double InfrastructureBudgetCredits { get; }
     public double InfrastructureBudgetQuantumCredits { get; }
     public int MaximumGeneratedMissions { get; }
+    public bool EnableEventShortageReassessment { get; }
+    public int MaximumEventReassessments { get; }
+    public int MaximumEventGeneratedMissions { get; }
     public IReadOnlyDictionary<ResourceType, ShipCapabilities> RequiredCapabilities { get; }
 
     public AutonomousOperationsOptions(ForecastPolicy forecast, double quantityQuantum = 1,
         double distanceTicksPerUnit = 1, double riskTicksPerUnit = 10,
         long shortagePenaltyPerQuantum = 100, double infrastructureBudgetCredits = 0,
         double infrastructureBudgetQuantumCredits = 10, int maximumGeneratedMissions = 10_000,
-        IReadOnlyDictionary<ResourceType, ShipCapabilities>? requiredCapabilities = null)
+        IReadOnlyDictionary<ResourceType, ShipCapabilities>? requiredCapabilities = null,
+        bool enableEventShortageReassessment = true, int maximumEventReassessments = 8,
+        int maximumEventGeneratedMissions = 64)
     {
         ArgumentNullException.ThrowIfNull(forecast);
         Forecast = forecast;
@@ -36,6 +41,11 @@ public sealed class AutonomousOperationsOptions
             throw new ArgumentOutOfRangeException(nameof(infrastructureBudgetQuantumCredits));
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maximumGeneratedMissions);
         MaximumGeneratedMissions = maximumGeneratedMissions;
+        EnableEventShortageReassessment = enableEventShortageReassessment;
+        ArgumentOutOfRangeException.ThrowIfNegative(maximumEventReassessments);
+        ArgumentOutOfRangeException.ThrowIfNegative(maximumEventGeneratedMissions);
+        MaximumEventReassessments = maximumEventReassessments;
+        MaximumEventGeneratedMissions = maximumEventGeneratedMissions;
 
         var capabilities = requiredCapabilities is null
             ? new Dictionary<ResourceType, ShipCapabilities>()

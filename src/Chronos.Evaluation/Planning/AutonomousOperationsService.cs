@@ -71,8 +71,16 @@ public static class AutonomousOperationsService
         cancellationToken.ThrowIfCancellationRequested();
         var simulationScenario = new SimulationScenario(graph, scenario.Spacecraft, allMissions,
             scenario.Events, scenario.HorizonHours, scenario.Scheduling, scenario.Scoring);
-        var simulation = SimulationEngine.Run(simulationScenario,
-            replanningStrategy ?? new Chronos.Algorithms.Simulation.GlobalBaselineReplanningStrategy());
+        var selectedStrategy = replanningStrategy ?? new Chronos.Algorithms.Simulation.GlobalBaselineReplanningStrategy();
+        var eventMissionLimit = options.EnableEventShortageReassessment
+            ? Math.Min(options.MaximumEventGeneratedMissions,
+                Math.Max(0, options.MaximumGeneratedMissions - supplyMissions.Count)) : 0;
+        var reassessmentPolicy = options.EnableEventShortageReassessment
+            ? new EventShortageReassessmentPolicy(options) : null;
+        var simulation = SimulationEngine.Run(simulationScenario, selectedStrategy,
+            reassessmentPolicy, new SimulationShortageReassessmentLimits(
+                options.EnableEventShortageReassessment ? options.MaximumEventReassessments : 0,
+                eventMissionLimit));
 
         return new(scenario.Name, scenario.Seed, scenario.GraphRevision, options.Forecast.HorizonHours,
             forecasts, shortages, allocations, supplyMissions, unconverted, schedule, infrastructure, simulation);

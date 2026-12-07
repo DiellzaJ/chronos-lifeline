@@ -69,6 +69,13 @@
         <label class="field">Maximum generated missions
             <input type="number" min="1" step="1" @bind="MaximumGeneratedMissions" @bind:after="OptionsChanged" disabled="@Busy" />
         </label>
+        <label class="field field-check"><input type="checkbox" @bind="EnableEventShortageReassessment" @bind:after="OptionsChanged" disabled="@Busy" /> Reassess shortages after resource and colony events</label>
+        <label class="field">Maximum event reassessments
+            <input type="number" min="0" step="1" @bind="MaximumEventReassessments" @bind:after="OptionsChanged" disabled="@Busy" />
+        </label>
+        <label class="field">Maximum event generated missions
+            <input type="number" min="0" step="1" @bind="MaximumEventGeneratedMissions" @bind:after="OptionsChanged" disabled="@Busy" />
+        </label>
         <label class="field">Infrastructure budget · credits
             <input type="number" min="0" step="any" @bind="InfrastructureBudget" @bind:after="OptionsChanged" disabled="@Busy" />
         </label>
@@ -76,6 +83,7 @@
             <input type="number" min="0.000001" step="any" @bind="InfrastructureBudgetQuantum" @bind:after="OptionsChanged" disabled="@Busy" />
         </label>
     </div>
+    <div class="notice"><b>Forecast assumptions</b> (safety stock, lead/buffer, production loss and consumption increase) shape the forecast and initial allocation. They do not rewrite the simulation's current inventory rates. The simulation starts from the captured scenario; only scheduled dynamic events change its resource state.</div>
     <div class="toolbar">
         <button class="btn primary" @onclick="Run" disabled="@Busy">@(Busy ? "Running pipeline…" : "Run Autonomous Operations")</button>
         <button class="btn" @onclick="Compare" disabled="@Busy">Compare all strategies</button>
@@ -109,6 +117,7 @@
         <Metric Label="PULSE LOCAL REPAIRS" Value="@result.Simulation.ReplanningSummary.LocalizedRepairs" Icon="✳" Tone="teal" />
         <Metric Label="GLOBAL REPLANS / FALLBACKS" Value="@($"{result.Simulation.ReplanningSummary.FullReplans} / {result.Simulation.ReplanningSummary.Fallbacks}")" Icon="↻" />
         <Metric Label="DISPATCHED DISTANCE / FUEL" Value="@($"{result.Simulation.TransportTotals.Distance:0.##} / {result.Simulation.TransportTotals.Fuel:0.##}")" Icon="⌁" />
+        <Metric Label="EVENT SUPPLY MISSIONS" Value="@result.Simulation.ShortageReassessments.Sum(item => item.NewMissionIds.Count)" Icon="↻" Tone="teal" />
     </div>
 
     <div class="overview-grid autonomous-grid">
@@ -154,19 +163,40 @@
         { <div class="notice">No supply mission was proposed. Existing scenario missions, if any, remain listed in the simulation outcomes.</div> }
         else
         {
-            <div class="table-wrap"><table class="data-table"><thead><tr><th>Mission</th><th>From → to</th><th>Cargo / deadline</th><th>Proposed flow</th><th>Schedule / route IDs</th><th>Execution status</th></tr></thead><tbody>
+            <div class="table-wrap"><table class="data-table"><thead><tr><th>Mission</th><th>From → to</th><th>Cargo / deadline</th><th>Proposed allocation route</th><th>Initial scheduled route</th><th>Replanned route</th><th>Actually dispatched route</th><th>Final status</th></tr></thead><tbody>
             @foreach (var proposal in result.SupplyMissions)
             {
                 var assignment = result.Scheduling.Improved.Assignments.FirstOrDefault(item => item.Mission.Id == proposal.Mission.Id);
                 var simMission = result.Simulation.Missions.FirstOrDefault(item => item.Id == proposal.Mission.Id);
+                var execution = result.Simulation.ExecutedMissions.FirstOrDefault(item => item.MissionId == proposal.Mission.Id);
+                var replanned = result.Simulation.ReplanningDiagnostics.Where(item => item.EventId is not null)
+                    .SelectMany(item => item.Assignments)
+                    .LastOrDefault(item => item.MissionId == proposal.Mission.Id);
                 var unscheduled = result.UnscheduledGeneratedMissions.FirstOrDefault(item => item.Mission.Id == proposal.Mission.Id);
                 var state = SupplyStatus(result, proposal.Mission.Id, assignment, simMission);
-                <tr><td>@proposal.Mission.Id · priority @proposal.Mission.Priority</td><td>@proposal.Mission.OriginId → @proposal.Mission.DestinationId</td><td>@proposal.Mission.CargoAmount @proposal.Mission.CargoType · by @proposal.Mission.DeadlineHours h</td><td>@string.Join(" → ", proposal.Provenance.ProposedRouteIds)</td><td>@(assignment is null ? "Unscheduled" : $"ship {assignment.SpacecraftId} · {string.Join(" → ", assignment.DeliveryLeg.RouteIds)}")</td><td><span class="status-pill @(state is "Completed" ? "good" : state is "Failed" or "Unscheduled" ? "warn" : "")">@state</span>@if (unscheduled.Mission is not null){<small class="autonomous-reason">@unscheduled.Reason</small>}</td></tr>
+                <tr><td>@proposal.Mission.Id · priority @proposal.Mission.Priority</td><td>@proposal.Mission.OriginId → @proposal.Mission.DestinationId</td><td>@proposal.Mission.CargoAmount @proposal.Mission.CargoType · by @proposal.Mission.DeadlineHours h</td><td>@RouteLabel(proposal.Provenance.ProposedRouteIds)</td><td>@RouteLabel(assignment?.DeliveryLeg.RouteIds)</td><td>@RouteLabel(replanned?.DeliveryRouteIds)</td><td>@(execution is null ? "Not dispatched" : $"ship {execution.SpacecraftId} · {RouteLabel(execution.DispatchedRouteIds)} · {execution.DepartureHours:0.##}→{execution.ArrivalHours:0.##} h")</td><td><span class="status-pill @(state is "Completed" ? "good" : state is "Failed" or "Unscheduled" ? "warn" : "")">@((execution?.FinalState.ToString()) ?? state)</span>@if (unscheduled.Mission is not null){<small class="autonomous-reason">@unscheduled.Reason</small>}</td></tr>
             }
             </tbody></table></div>
         }
         <p class="subtle">Proposed allocation flow is not an executed shipment. Only simulation dispatch and arrival update inventories; an unscheduled or failed mission does not deliver cargo.</p>
     </section>
+
+    @if (result.Simulation.ShortageReassessments.Count > 0)
+    {
+        <section class="panel autonomous-section">
+            <span class="eyebrow">EVENT-DRIVEN SHORTAGE REASSESSMENT</span><h3>Post-event supply decisions</h3>
+            <div class="table-wrap"><table class="data-table"><thead><tr><th>Event / hour</th><th>Generated missions</th><th>Execution / status</th><th>Assessment notes</th></tr></thead><tbody>
+            @foreach (var assessment in result.Simulation.ShortageReassessments)
+            {
+                var missionStates = result.Simulation.Missions.Where(mission => assessment.NewMissionIds.Contains(mission.Id)).ToArray();
+                var executions = result.Simulation.ExecutedMissions.Where(execution => assessment.NewMissionIds.Contains(execution.MissionId)).ToArray();
+                var executionLabels = executions.Select(execution => $"{execution.MissionId}: ship {execution.SpacecraftId}, routes [{string.Join(" → ", execution.DispatchedRouteIds)}], {execution.CargoAmount} {execution.CargoType}, {execution.FinalState}");
+                <tr><td>@assessment.EventId · @assessment.AtHours h</td><td>@(assessment.NewMissionIds.Count == 0 ? "None" : string.Join(", ", assessment.NewMissionIds))</td><td>@(executions.Length > 0 ? string.Join("; ", executionLabels) : missionStates.Length == 0 ? "No new mission" : string.Join("; ", missionStates.Select(mission => $"{mission.Id}: {mission.State} · not dispatched")))</td><td>@(assessment.Notes.Count == 0 ? "No additional constraints reported." : string.Join(" ", assessment.Notes))</td></tr>
+            }
+            </tbody></table></div>
+            <p class="subtle">Only current resource or new-colony events trigger this bounded policy. It accounts for scheduled and in-transit deliveries; PULSE remains a separate scheduling repair strategy.</p>
+        </section>
+    }
 
     <div class="overview-grid autonomous-grid">
         <section class="panel">
@@ -236,6 +266,9 @@
     private double ConsumptionIncreaseFraction;
     private double QuantityQuantum = 1;
     private int MaximumGeneratedMissions = 10_000;
+    private bool EnableEventShortageReassessment = true;
+    private int MaximumEventReassessments = 8;
+    private int MaximumEventGeneratedMissions = 64;
     private double InfrastructureBudget;
     private double InfrastructureBudgetQuantum = 10;
     private AutonomousOperationsResult? Result;
@@ -294,7 +327,10 @@
         quantityQuantum: QuantityQuantum,
         infrastructureBudgetCredits: InfrastructureBudget,
         infrastructureBudgetQuantumCredits: InfrastructureBudgetQuantum,
-        maximumGeneratedMissions: MaximumGeneratedMissions);
+        maximumGeneratedMissions: MaximumGeneratedMissions,
+        enableEventShortageReassessment: EnableEventShortageReassessment,
+        maximumEventReassessments: MaximumEventReassessments,
+        maximumEventGeneratedMissions: MaximumEventGeneratedMissions);
 
     private ISimulationReplanningStrategy CaptureStrategy() => StrategySelection switch
     {
@@ -382,6 +418,9 @@
         var generated = result.SupplyMissions.Select(item => item.Mission.Id).ToHashSet();
         return result.Simulation.Missions.Count(item => generated.Contains(item.Id) && item.State == MissionState.Completed);
     }
+
+    private static string RouteLabel(IEnumerable<int>? routeIds) => routeIds is null
+        ? "—" : string.Join(" → ", routeIds);
 
     private static string SupplyStatus(AutonomousOperationsResult result, int missionId,
         MissionAssignment? assignment, Mission? mission)

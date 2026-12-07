@@ -20,6 +20,19 @@ public sealed class SimulationEngineTests
         Assert.Equal(1, result.Statistics.MissionsCompleted);
         Assert.Equal(MissionState.Completed, Assert.Single(result.Missions).State);
         Assert.Equal(7.2, result.Galaxy.GetLocation(20).Resources[ResourceType.Medicine].Stock, 8);
+        Assert.Equal(15, result.TransportTotals.Distance);
+        Assert.Equal(15, result.TransportTotals.TravelTimeHours);
+        Assert.Equal(25, result.TransportTotals.Fuel);
+        Assert.Equal(0.1, result.TransportTotals.RiskExposure);
+        Assert.Equal(30, result.TransportTotals.OperatingCostCredits);
+        var execution = Assert.Single(result.ExecutedMissions);
+        Assert.Equal(1, execution.MissionId);
+        Assert.Equal(1, execution.SpacecraftId);
+        Assert.Equal(new[] { 100 }, execution.DispatchedRouteIds);
+        Assert.Equal(10, execution.CargoAmount);
+        Assert.Equal(ResourceType.Medicine, execution.CargoType);
+        Assert.Equal(MissionState.InTransit, execution.StateAtDispatch);
+        Assert.Equal(MissionState.Completed, execution.FinalState);
         Assert.Equal(sourceBefore, example.Graph.GetLocation(10).Resources[ResourceType.Medicine].Stock);
         Assert.True(result.Score.Total is >= 0 and <= 100);
         Assert.NotEqual(example.Graph.Revision, result.Galaxy.Revision);
@@ -37,6 +50,7 @@ public sealed class SimulationEngineTests
         Assert.Equal(0, result.Statistics.MissionsCompleted);
         Assert.Equal(1, result.Statistics.MissionsFailed);
         Assert.Equal(MissionState.Failed, Assert.Single(result.Missions).State);
+        Assert.Equal(MissionState.Failed, Assert.Single(result.ExecutedMissions).FinalState);
         Assert.Empty(result.AvailableSpacecraft);
         Assert.Equal(1.5, result.Galaxy.GetLocation(20).Resources[ResourceType.Medicine].Stock, 8);
     }

@@ -1,0 +1,31 @@
+{
+  "tier": "small",
+  "seed": 42,
+  "warmups": 1,
+  "repetitions": 5,
+  "enabled": {
+    "name": "Dominance enabled",
+    "medianMilliseconds": 0.7031,
+    "minimumMilliseconds": 0.4417,
+    "maximumMilliseconds": 8.4961,
+    "medianManagedAllocatedBytes": 107728,
+    "medianGeneratedLabels": 368,
+    "medianExpandedLabels": 353,
+    "medianFeasibleRoutes": 3,
+    "medianSearchTruncated": true,
+    "bestRouteScore": 105.03027903705836
+  },
+  "disabled": {
+    "name": "Dominance disabled",
+    "medianMilliseconds": 1.7593,
+    "minimumMilliseconds": 1.7385,
+    "maximumMilliseconds": 1.848,
+    "medianManagedAllocatedBytes": 863664,
+    "medianGeneratedLabels": 6958,
+    "medianExpandedLabels": 1373,
+    "medianFeasibleRoutes": 3,
+    "medianSearchTruncated": true,
+    "bestRouteScore": 105.03027903705836
+  },
+  "bestRouteScoresAgree": true
+}

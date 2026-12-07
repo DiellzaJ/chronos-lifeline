@@ -19,8 +19,16 @@ public sealed class ScenarioSession
     public bool IsDirty => Workspace.IsDirty;
     public object? LastRun => Workspace.LastRunResult;
     public RouteLabAlgorithm RouteLabAlgorithm { get; private set; } = RouteLabAlgorithm.Dijkstra;
+    public string AutonomousStrategy { get; private set; } = "global-baseline";
 
     public void SetRouteLabAlgorithm(string value) => RouteLabAlgorithm = RouteLabAlgorithmSelection.Parse(value);
+
+    public void SetAutonomousStrategy(string value)
+    {
+        if (value is not ("global-baseline" or "full-improved" or "pulse-fallback"))
+            throw new ArgumentException("Unknown autonomous replanning strategy.", nameof(value));
+        AutonomousStrategy = value;
+    }
 
     public void LoadExample(string key)
     {

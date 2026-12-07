@@ -13,7 +13,8 @@ public static class ScenarioExamples
             ["route-blocked"] = Create("Route blocked", blockRoute: true),
             ["food-shortage"] = Create("Food shortage", shortage: true),
             ["insufficient-ship-cargo"] = Create("Insufficient ship cargo", oversized: true),
-            ["emergency-mission"] = Create("Emergency mission", emergency: true)
+            ["emergency-mission"] = Create("Emergency mission", emergency: true),
+            ["autonomous-rescue"] = CreateAutonomousRescue()
         };
         return new System.Collections.ObjectModel.ReadOnlyDictionary<string, ScenarioSnapshot>(result);
     }
@@ -51,4 +52,28 @@ public static class ScenarioExamples
         id == 1 ? LocationKind.Planet : LocationKind.Colony, new(id * 10, 0, 0), population, 2, 1, 3,
         [new(ResourceType.Food, stock, 100, id == 1 ? 2 : 1, id == 1 ? 1 : 2),
          new(ResourceType.Medicine, 10, 50, 0, 0)]);
+
+    private static ScenarioSnapshot CreateAutonomousRescue()
+    {
+        var graph = new GalaxyGraph();
+        graph.AddLocation(new Location(1, "Sol", LocationKind.Planet, new(0, 0, 0), 1000,
+            2, 2, 3, [new(ResourceType.Food, 30, 30, 0, 0)]));
+        graph.AddLocation(new Location(2, "Waystation", LocationKind.Station, new(2, 0, 0), 100,
+            2, 2, 2, []));
+        graph.AddLocation(new Location(3, "Frontier", LocationKind.Colony, new(5, 0, 0), 500,
+            1, 1, 3, [new(ResourceType.Food, 5, 20, 0, 1)]));
+        var primary = new Route(10, 1, 2, new(2, 2, 1, 0.02, 20, 0.99));
+        graph.AddRoute(primary);
+        graph.AddRoute(new Route(11, 2, 3, new(3, 2, 1, 0.02, 20, 0.99)));
+        graph.AddRoute(new Route(12, 1, 3, new(8, 20, 6, 0.10, 20, 0.90)));
+        graph.AddRoute(new Route(13, 1, 2, new(2, 2, 3, 0.08, 20, 0.95)));
+        var ship = new Spacecraft(1, "Lifeline", 1, 20, 30, 30, 1, 0, 0.99, 1);
+        var farm = new Infrastructure(1, "Frontier hydroponics", 3, InfrastructureKind.Farm,
+            40, 8, 0, 0, 2, new Dictionary<ResourceType, double> { [ResourceType.Food] = 3 });
+        // The event is ordered before the time-0 dispatch. PULSE must repair the assigned
+        // but not-yet-dispatched rescue via parallel route 13 and route 11.
+        var block = new RouteChangedEvent(1, 0, 1, primary.Id, RouteChangeReason.Blocked,
+            primary.Metrics.WithAvailability(false));
+        return new ScenarioSnapshot("Autonomous food rescue", 13, graph, [ship], [], [farm], [block], 12);
+    }
 }

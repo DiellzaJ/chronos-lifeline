@@ -3,6 +3,10 @@ using Chronos.Algorithms.Routing;
 using Chronos.Core.Examples;
 using Chronos.Core.Domain;
 using Chronos.Evaluation.Scenarios;
+using Chronos.Evaluation.Planning;
+using Chronos.Algorithms.Simulation;
+using Chronos.Pulse;
+using System.Text.Json;
 
 if (args.Length > 0 && (args[0] is "--help" or "-h" or "help"))
 {
@@ -57,6 +61,10 @@ if (args.Length > 0 && args[0] == "pulse-benchmark")
     return EvaluationCommands.PulseBenchmark(args);
 if (args.Length > 0 && args[0] == "schedule-benchmark")
     return EvaluationCommands.ScheduleBenchmark(args);
+if (args.Length > 0 && args[0] == "integrated-benchmark")
+    return EvaluationCommands.IntegratedBenchmark(args);
+if (args.Length > 0 && args[0] == "pruning-benchmark")
+    return EvaluationCommands.PruningBenchmark(args);
 
 if (args.Length > 1 || (args.Length == 1 && args[0] != "example"))
     return Usage();
@@ -152,7 +160,8 @@ static int Usage()
     Console.Error.WriteLine("Usage: Chronos.Cli [example]");
     Console.Error.WriteLine("       Chronos.Cli interactive");
     Console.Error.WriteLine("       Chronos.Cli scenario-validate <scenario.json>");
-    Console.Error.WriteLine("       Chronos.Cli scenario-run <scenario.json> --mode <route|forecast|allocate|schedule|infrastructure|simulate> [arguments]");
+    Console.Error.WriteLine("       Chronos.Cli scenario-run <scenario.json> --mode <route|forecast|allocate|schedule|infrastructure|simulate|integrated> [arguments]");
+    Console.Error.WriteLine("         integrated options: [--strategy global-baseline|full-improved|pulse-fallback] [--horizon hours] [--text]");
     Console.Error.WriteLine("       Chronos.Cli pulse-preview <scenario.json> <event-id> (separate from simulation)");
     Console.Error.WriteLine("       Chronos.Cli import-route-dataset <route-query.json> <scenario.json>");
     Console.Error.WriteLine("       Chronos.Cli scenario-export-examples <directory>");
@@ -195,7 +204,144 @@ static int ValidateScenario(string path)
 static int RunScenarioFile(string[] arguments)
 {
     if (arguments.Length < 4 || arguments[2] != "--mode") return Usage();
+    if (arguments[3] == "integrated") return RunIntegratedScenario(arguments);
     return InteractiveScenarioConsole.RunFile(arguments[1], arguments[3], arguments.Skip(4).ToArray(), Console.Out);
+}
+
+static int RunIntegratedScenario(string[] arguments)
+{
+    var strategyName = "global-baseline";
+    double? horizon = null;
+    var json = true;
+    for (var index = 4; index < arguments.Length; index++)
+    {
+        switch (arguments[index])
+        {
+            case "--strategy" when index + 1 < arguments.Length:
+                strategyName = arguments[++index];
+                break;
+            case "--horizon" when index + 1 < arguments.Length &&
+                                     double.TryParse(arguments[index + 1], NumberStyles.Float,
+                                         CultureInfo.InvariantCulture, out var parsedHorizon):
+                horizon = parsedHorizon;
+                index++;
+                break;
+            case "--text":
+                json = false;
+                break;
+            default:
+                return Usage();
+        }
+    }
+
+    try
+    {
+        ISimulationReplanningStrategy strategy = strategyName switch
+        {
+            "global-baseline" => new GlobalBaselineReplanningStrategy(),
+            "full-improved" => new FullImprovedReplanningStrategy(),
+            "pulse-fallback" => new PulseSimulationReplanningStrategy(),
+            _ => throw new ArgumentException($"Unknown integrated strategy '{strategyName}'.")
+        };
+        var scenario = ScenarioJson.Load(arguments[1]);
+        if (horizon is < 0 || horizon > scenario.HorizonHours)
+            throw new ArgumentOutOfRangeException(nameof(horizon), "Horizon must be between zero and the scenario horizon.");
+        if (horizon is not null) scenario = scenario.With(horizonHours: horizon.Value);
+        var options = AutonomousOperationsOptions.ForHorizon(scenario.HorizonHours);
+        var result = AutonomousOperationsService.Run(scenario, options, replanningStrategy: strategy);
+        var incomplete = result.Simulation.Statistics.ResourceShortageUnits > 0
+                         || result.Allocations.SelectMany(plan => plan.Receipts).Any(receipt => receipt.UnmetQuantity > 0)
+                         || result.UnscheduledGeneratedMissions.Count > 0
+                         || result.UnconvertedAllocations.Count > 0;
+        var report = new
+        {
+            scenario = new { result.ScenarioName, result.Seed, graphRevision = result.ScenarioRevision, horizonHours = result.PlanningHorizonHours,
+                locations = scenario.LocationCount, routes = scenario.RouteCount,
+                spacecraft = scenario.Spacecraft.Count, inputMissions = scenario.Missions.Count,
+                events = scenario.Events.Count },
+            strategy = strategy.Kind.ToString(),
+            forecast = new
+            {
+                criticalShortages = result.CriticalShortages.Select(key =>
+                {
+                    var forecast = result.Forecasts[key];
+                    return new { key.LocationId, resource = key.Resource.ToString(),
+                        projectedUnmet = forecast.Projection.UnmetDemand,
+                        stockoutAtHours = forecast.StockoutAtHours,
+                        deliveryDeadlineHours = forecast.DeliveryDeadlineHours };
+                }),
+                allocationPlans = result.Allocations.Select(plan => new
+                {
+                    resource = plan.Network.Resource.ToString(),
+                    exportedUnits = plan.Exports.Sum(item => item.Quantity),
+                    receivedUnits = plan.Receipts.Sum(item => item.ReceivedUnits * plan.Network.Policy.QuantityQuantum),
+                    unmetUnits = plan.Receipts.Sum(item => item.UnmetQuantity),
+                    transportationCostTicks = plan.TransportationCostTicks,
+                    routeFlows = plan.RouteFlows
+                })
+            },
+            generatedMissions = result.SupplyMissions.Select(item => new
+            {
+                mission = item.Mission,
+                provenance = item.Provenance
+            }),
+            unconvertedAllocations = result.UnconvertedAllocations,
+            scheduling = new
+            {
+                assignments = result.Scheduling.Improved.Assignments,
+                unscheduledGeneratedMissions = result.UnscheduledGeneratedMissions
+            },
+            simulation = new
+            {
+                result.Simulation.Statistics,
+                result.Simulation.TransportTotals,
+                score = result.Simulation.Score,
+                missionOutcomes = result.Simulation.Missions.Select(mission => new
+                    { mission.Id, mission.State }),
+                executedMissions = result.Simulation.ExecutedMissions.Select(execution => new
+                {
+                    execution.MissionId,
+                    execution.SpacecraftId,
+                    execution.DepartureHours,
+                    execution.ArrivalHours,
+                    routeIds = execution.DispatchedRouteIds,
+                    cargoType = execution.CargoType.ToString(),
+                    execution.CargoAmount,
+                    stateAtDispatch = execution.StateAtDispatch.ToString(),
+                    finalState = execution.FinalState.ToString(),
+                    execution.TransportTotals
+                }),
+                shortageReassessments = result.Simulation.ShortageReassessments,
+                replanningDiagnostics = result.Simulation.ReplanningDiagnostics,
+                replanningSummary = result.Simulation.ReplanningSummary
+            },
+            infrastructureRecommendations = result.InfrastructureRecommendations,
+            warnings = incomplete ? new[] { "One or more predicted needs or allocation proposals remain unmet." } : [],
+            incompletePlan = incomplete
+        };
+        if (json)
+            Console.WriteLine(JsonSerializer.Serialize(report, new JsonSerializerOptions { WriteIndented = true }));
+        else
+        {
+            Console.WriteLine($"Scenario: {result.ScenarioName} · seed {result.Seed} · {scenario.LocationCount} locations · {scenario.RouteCount} routes");
+            Console.WriteLine($"Strategy: {strategy.Kind}; horizon {result.PlanningHorizonHours:G} h; incomplete plan: {incomplete}");
+            Console.WriteLine($"Critical needs: {result.CriticalShortages.Count}; supply proposals: {result.SupplyMissions.Count}; scheduled generated missions: {result.Scheduling.Improved.Assignments.Count(a => result.SupplyMissions.Any(m => m.Mission.Id == a.Mission.Id))}");
+            Console.WriteLine($"Completed/failed missions: {result.Simulation.Statistics.MissionsCompleted}/{result.Simulation.Statistics.MissionsFailed}; shortage: {result.Simulation.Statistics.ResourceShortageUnits:G}; quality index: {result.Simulation.Score.Total:G}");
+            Console.WriteLine($"Replanning: local {result.Simulation.ReplanningSummary.LocalizedRepairs}; global {result.Simulation.ReplanningSummary.FullReplans}; fallbacks {result.Simulation.ReplanningSummary.Fallbacks}");
+            foreach (var execution in result.Simulation.ExecutedMissions)
+                Console.WriteLine($"Dispatched mission {execution.MissionId} on ship {execution.SpacecraftId}: routes [{string.Join(",", execution.DispatchedRouteIds)}], {execution.CargoAmount:G} {execution.CargoType}, {execution.DepartureHours:G}→{execution.ArrivalHours:G}h, final {execution.FinalState}.");
+            foreach (var reassessment in result.Simulation.ShortageReassessments)
+                Console.WriteLine($"Shortage reassessment after event {reassessment.EventId} at {reassessment.AtHours:G}h: generated [{string.Join(",", reassessment.NewMissionIds)}]; {string.Join(" ", reassessment.Notes)}");
+            foreach (var warning in report.warnings) Console.WriteLine($"Warning: {warning}");
+        }
+        return 0;
+    }
+    catch (Exception exception) when (exception is ArgumentException or IOException or UnauthorizedAccessException or
+        JsonException or InvalidDataException or KeyNotFoundException or InvalidOperationException or OverflowException)
+    {
+        Console.Error.WriteLine(exception.Message);
+        return 1;
+    }
 }
 
 static int PulsePreviewFile(string[] arguments)

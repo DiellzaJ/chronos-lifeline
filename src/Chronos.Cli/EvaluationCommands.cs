@@ -156,6 +156,70 @@ internal static class EvaluationCommands
         }
     }
 
+    public static int IntegratedBenchmark(string[] args)
+    {
+        if (args.Length > 3 ||
+            (args.Length > 1 && (!int.TryParse(args[1], NumberStyles.None, CultureInfo.InvariantCulture, out var seedCount) || seedCount <= 0)) ||
+            (args.Length > 2 && (!int.TryParse(args[2], NumberStyles.None, CultureInfo.InvariantCulture, out var repetitions) || repetitions <= 0)))
+            return Usage();
+        try
+        {
+            var count = args.Length > 1 ? int.Parse(args[1], CultureInfo.InvariantCulture) : 2;
+            var repeatCount = args.Length > 2 ? int.Parse(args[2], CultureInfo.InvariantCulture) : 3;
+            using var cancellation = new CancellationTokenSource();
+            void Cancel(object? sender, ConsoleCancelEventArgs eventArgs)
+            {
+                eventArgs.Cancel = true;
+                cancellation.Cancel();
+            }
+            Console.CancelKeyPress += Cancel;
+            try
+            {
+                var report = IntegratedPlanningBenchmarkRunner.Run(
+                    Enumerable.Range(42, count), repetitions: repeatCount, warmups: 1,
+                    cancellationToken: cancellation.Token);
+                Console.WriteLine(JsonSerializer.Serialize(report, RouteDatasetJson.SerializerOptions));
+                return 0;
+            }
+            finally { Console.CancelKeyPress -= Cancel; }
+        }
+        catch (OperationCanceledException)
+        {
+            Console.Error.WriteLine("Integrated benchmark cancelled between complete planning runs; partial rows were not emitted.");
+            return 130;
+        }
+        catch (Exception exception) when (exception is ArgumentException or InvalidOperationException or
+            OverflowException)
+        {
+            Console.Error.WriteLine(exception.Message);
+            return 1;
+        }
+    }
+
+    public static int PruningBenchmark(string[] args)
+    {
+        if (args.Length is < 1 or > 4) return Usage();
+        try
+        {
+            var tier = DatasetTier.Parse(args.Length > 1 ? args[1] : "small");
+            var repetitions = args.Length > 2
+                ? int.Parse(args[2], NumberStyles.None, CultureInfo.InvariantCulture) : 5;
+            var seed = args.Length > 3
+                ? int.Parse(args[3], NumberStyles.Integer, CultureInfo.InvariantCulture) : 42;
+            if (repetitions <= 0) return Usage();
+            var generated = GalaxyDatasetGenerator.Generate(tier, seed);
+            var report = RouteDominanceBenchmarkRunner.Run(generated, repetitions);
+            Console.WriteLine(JsonSerializer.Serialize(report, RouteDatasetJson.SerializerOptions));
+            return 0;
+        }
+        catch (Exception exception) when (exception is ArgumentException or FormatException or
+            InvalidOperationException or OverflowException)
+        {
+            Console.Error.WriteLine(exception.Message);
+            return 1;
+        }
+    }
+
     private static double ParseNonnegative(string text, string name)
     {
         if (!double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var value) ||
@@ -196,6 +260,8 @@ internal static class EvaluationCommands
         Console.Error.WriteLine("       Chronos.Cli select <tier> [urgency-hours] [uncertainty-0..1] [work-budget]");
         Console.Error.WriteLine("       Chronos.Cli pulse-benchmark [repetitions]");
         Console.Error.WriteLine("       Chronos.Cli schedule-benchmark [tier] [repetitions] [seed] [improvement-attempts]");
+        Console.Error.WriteLine("       Chronos.Cli integrated-benchmark [seed-count] [repetitions]");
+        Console.Error.WriteLine("       Chronos.Cli pruning-benchmark [tier] [repetitions] [seed]");
         return 1;
     }
 }

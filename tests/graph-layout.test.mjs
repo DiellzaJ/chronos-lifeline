@@ -1,6 +1,18 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { projectEdges, projectNodes } from '../src/Chronos.Web/wwwroot/graph-layout.mjs';
+
+test('Galaxy Explorer binds the explicit filter choice and forwards derived visibility to GraphCanvas', () => {
+ const source = readFileSync(new URL('../src/Chronos.Web/Components/Pages/Galaxy.razor', import.meta.url), 'utf8');
+
+ assert.match(source, /<select @bind="RouteVisibilityChoice" aria-label="Route filter">/);
+ assert.match(source, /<option value="all">Active and blocked<\/option>/);
+ assert.match(source, /<option value="active">Active only<\/option>/);
+ assert.match(source, /ShowBlocked => RouteVisibilitySelection\.ShowsBlocked\(RouteVisibilityChoice\)/);
+ assert.match(source, /<GraphCanvas Scenario="Session\.Working" ShowBlocked="ShowBlocked"/);
+ assert.doesNotMatch(source, /<option value="(?:true|false)">/);
+});
 
 const routeFixture = [
  { id: 1, source: 4, target: 2, distance: 2, available: true },

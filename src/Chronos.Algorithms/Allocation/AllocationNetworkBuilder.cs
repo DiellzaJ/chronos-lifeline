@@ -8,7 +8,10 @@ namespace Chronos.Algorithms.Allocation;
 public static class AllocationNetworkBuilder
 {
     public static AllocationNetwork Build(GalaxyGraph graph, ResourceType resource, AllocationPolicy policy,
-        double atHours = 0, IEnumerable<int>? candidateRouteIds = null)
+        double atHours = 0, IEnumerable<int>? candidateRouteIds = null,
+        IReadOnlyDictionary<int, double>? requiredQuantityOverrides = null,
+        IReadOnlyDictionary<int, double>? availableSupplyOverrides = null,
+        IReadOnlyDictionary<int, double>? reservedStorageOverrides = null)
     {
         ArgumentNullException.ThrowIfNull(graph);
         ArgumentNullException.ThrowIfNull(policy);
@@ -24,15 +27,21 @@ public static class AllocationNetworkBuilder
             if (!location.Resources.TryGetValue(resource, out var inventory)) continue;
             modeled++;
             var forecast = ResourceForecaster.Forecast(inventory, atHours, policy.Forecast);
-            var surplus = inventory.IsAvailable ? Math.Max(0,
-                Math.Min(inventory.Stock - policy.Forecast.SafetyStock, forecast.Projection.Stock - policy.Forecast.SafetyStock)) : 0;
+            var surplus = availableSupplyOverrides is not null && availableSupplyOverrides.TryGetValue(location.Id, out var supplyOverride)
+                ? AllocationArithmetic.Nonnegative(supplyOverride, nameof(availableSupplyOverrides))
+                : inventory.IsAvailable ? Math.Max(0,
+                    Math.Min(inventory.Stock - policy.Forecast.SafetyStock, forecast.Projection.Stock - policy.Forecast.SafetyStock)) : 0;
             if (surplus > 0)
                 supplies.Add(new(location.Id, inventory, surplus, AllocationArithmetic.FloorUnits(surplus, quantum), -1));
-            var required = AllocationArithmetic.Finite(forecast.Projection.UnmetDemand +
-                Math.Max(0, policy.Forecast.SafetyStock - forecast.Projection.Stock));
+            var required = requiredQuantityOverrides is not null && requiredQuantityOverrides.TryGetValue(location.Id, out var requiredOverride)
+                ? AllocationArithmetic.Nonnegative(requiredOverride, nameof(requiredQuantityOverrides))
+                : AllocationArithmetic.Finite(forecast.Projection.UnmetDemand +
+                    Math.Max(0, policy.Forecast.SafetyStock - forecast.Projection.Stock));
             if (required <= 0) continue;
             var requested = AllocationArithmetic.FloorUnits(required, quantum);
-            var free = inventory.IsAvailable ? inventory.StorageCapacity - inventory.Stock : 0;
+            var reserved = reservedStorageOverrides is not null && reservedStorageOverrides.TryGetValue(location.Id, out var reservedOverride)
+                ? AllocationArithmetic.Nonnegative(reservedOverride, nameof(reservedStorageOverrides)) : 0;
+            var free = inventory.IsAvailable ? Math.Max(0, inventory.StorageCapacity - inventory.Stock - reserved) : 0;
             var receipt = Math.Min(requested, AllocationArithmetic.FloorUnits(free, quantum));
             while (receipt > 0 && inventory.Stock + AllocationArithmetic.Quantity(receipt, quantum) > inventory.StorageCapacity) receipt--;
             var penalty = AllocationArithmetic.CeilCost(policy.ShortagePenaltyPerQuantum * inventory.Importance);

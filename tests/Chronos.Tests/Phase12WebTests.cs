@@ -55,6 +55,22 @@ public sealed class Phase12WebTests
     }
 
     [Theory]
+    [InlineData("all", true)]
+    [InlineData("active", false)]
+    public void GalaxyRouteVisibilityUsesExplicitNonBooleanValues(string choice, bool showBlocked)
+    {
+        Assert.Equal(showBlocked, RouteVisibilitySelection.ShowsBlocked(choice));
+        Assert.Equal(choice, RouteVisibilitySelection.ToValue(showBlocked));
+    }
+
+    [Fact]
+    public void GalaxyRouteVisibilityRejectsUnknownChoiceInsteadOfSilentlyShowingBlankSelection()
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(() => RouteVisibilitySelection.ShowsBlocked(""));
+        Assert.Throws<ArgumentOutOfRangeException>(() => RouteVisibilitySelection.ShowsBlocked("blocked"));
+    }
+
+    [Theory]
     [InlineData(RouteMetric.Distance, RouteHeuristic.ZeroUnsafeGeometry)]
     [InlineData(RouteMetric.FuelConsumption, RouteHeuristic.ZeroNoDistanceWeight)]
     public void RouteLabRunnerDispatchesTheSelectedImplementationAndKeepsItsIdentity(RouteMetric metric, RouteHeuristic astarHeuristic)

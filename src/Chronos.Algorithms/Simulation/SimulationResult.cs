@@ -11,6 +11,11 @@ public readonly record struct SimulationScore(double Total, double PopulationSur
 public readonly record struct SimulationTransportTotals(double Distance, double TravelTimeHours,
     double Fuel, double RiskExposure, double OperatingCostCredits);
 
+/// <summary>A factual record created only after the simulator successfully deducts cargo at dispatch.</summary>
+public sealed record SimulationMissionExecution(int MissionId, int SpacecraftId, double DepartureHours,
+    double ArrivalHours, IReadOnlyList<int> DispatchedRouteIds, ResourceType CargoType, double CargoAmount,
+    MissionState StateAtDispatch, MissionState FinalState, SimulationTransportTotals TransportTotals);
+
 public readonly record struct SimulationStatistics(int DynamicEventsHandled, int GlobalReplans,
     int MissionsDispatched, int MissionsCompleted, int MissionsFailed, int UnsupportedPositioningAssignments,
     double ResourceShortageUnits, double ResourceWasteUnits, TimeSpan Elapsed, TimeSpan ReplanningElapsed);
@@ -31,12 +36,16 @@ public sealed class SimulationResult
     public IReadOnlyList<SimulationReplanningDiagnostic> ReplanningDiagnostics { get; }
     public SimulationReplanningSummary ReplanningSummary { get; }
     public SimulationTransportTotals TransportTotals { get; }
+    public IReadOnlyList<SimulationMissionExecution> ExecutedMissions { get; }
+    public IReadOnlyList<SimulationShortageReassessmentDiagnostic> ShortageReassessments { get; }
 
     internal SimulationResult(GalaxyGraph galaxy, IEnumerable<Spacecraft> ships, IEnumerable<Mission> missions,
         IEnumerable<SimulationCheckpoint> checkpoints, MissionScheduleResult? finalPlan, SimulationScore score,
         SimulationStatistics statistics, SimulationReplanningStrategyKind replanningStrategy,
         IEnumerable<SimulationReplanningDiagnostic> replanningDiagnostics,
-        SimulationReplanningSummary replanningSummary, SimulationTransportTotals transportTotals)
+        SimulationReplanningSummary replanningSummary, SimulationTransportTotals transportTotals,
+        IEnumerable<SimulationMissionExecution> executedMissions,
+        IEnumerable<SimulationShortageReassessmentDiagnostic> shortageReassessments)
     {
         Galaxy = galaxy;
         AvailableSpacecraft = Array.AsReadOnly(ships.OrderBy(ship => ship.Id).ToArray());
@@ -49,5 +58,8 @@ public sealed class SimulationResult
         ReplanningDiagnostics = Array.AsReadOnly(replanningDiagnostics.ToArray());
         ReplanningSummary = replanningSummary;
         TransportTotals = transportTotals;
+        ExecutedMissions = Array.AsReadOnly(executedMissions.OrderBy(item => item.DepartureHours)
+            .ThenBy(item => item.MissionId).ToArray());
+        ShortageReassessments = Array.AsReadOnly(shortageReassessments.ToArray());
     }
 }

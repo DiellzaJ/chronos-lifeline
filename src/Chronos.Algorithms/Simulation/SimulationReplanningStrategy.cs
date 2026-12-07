@@ -71,3 +71,43 @@ public sealed record SimulationAssignmentSnapshot(int MissionId, int SpacecraftI
 public readonly record struct SimulationReplanningSummary(int FullReplans,
     int LocalizedRepairs, int Fallbacks, int FeasiblePlans, int InfeasiblePlans,
     TimeSpan TotalElapsed);
+
+public sealed record SimulationInFlightDelivery(int MissionId, int SpacecraftId, int DestinationId,
+    ResourceType CargoType, double CargoAmount, double ArrivalHours);
+
+/// <summary>Post-event inputs for an independent, bounded shortage-planning policy.</summary>
+public sealed record SimulationShortageReassessmentRequest(GalaxyGraph Graph,
+    IReadOnlyList<Spacecraft> Spacecraft, IReadOnlyList<Mission> Missions,
+    MissionScheduleResult? CurrentPlan, IReadOnlyList<SimulationInFlightDelivery> InFlightDeliveries,
+    DynamicEvent TriggeringEvent, double NowHours, double EndTimeHours,
+    IReadOnlySet<int> ReservedMissionIds, IReadOnlySet<int> ReassessmentGeneratedMissionIds,
+    int ReassessmentNumber, int RemainingGeneratedMissionLimit,
+    MissionSchedulingOptions Scheduling);
+
+public sealed record SimulationShortageReassessmentOutcome(IReadOnlyList<Mission> NewMissions,
+    IReadOnlyList<string> Notes)
+{
+    public static SimulationShortageReassessmentOutcome None(params string[] notes) => new([], notes);
+}
+
+public interface ISimulationShortageReassessmentPolicy
+{
+    SimulationShortageReassessmentOutcome Reassess(SimulationShortageReassessmentRequest request);
+}
+
+public sealed class SimulationShortageReassessmentLimits
+{
+    public int MaximumReassessments { get; }
+    public int MaximumGeneratedMissions { get; }
+
+    public SimulationShortageReassessmentLimits(int maximumReassessments, int maximumGeneratedMissions)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(maximumReassessments);
+        ArgumentOutOfRangeException.ThrowIfNegative(maximumGeneratedMissions);
+        MaximumReassessments = maximumReassessments;
+        MaximumGeneratedMissions = maximumGeneratedMissions;
+    }
+}
+
+public sealed record SimulationShortageReassessmentDiagnostic(int EventId, double AtHours,
+    int ReassessmentNumber, IReadOnlyList<int> NewMissionIds, IReadOnlyList<string> Notes);

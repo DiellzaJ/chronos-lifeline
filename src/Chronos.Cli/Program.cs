@@ -298,6 +298,20 @@ static int RunIntegratedScenario(string[] arguments)
                 score = result.Simulation.Score,
                 missionOutcomes = result.Simulation.Missions.Select(mission => new
                     { mission.Id, mission.State }),
+                executedMissions = result.Simulation.ExecutedMissions.Select(execution => new
+                {
+                    execution.MissionId,
+                    execution.SpacecraftId,
+                    execution.DepartureHours,
+                    execution.ArrivalHours,
+                    routeIds = execution.DispatchedRouteIds,
+                    cargoType = execution.CargoType.ToString(),
+                    execution.CargoAmount,
+                    stateAtDispatch = execution.StateAtDispatch.ToString(),
+                    finalState = execution.FinalState.ToString(),
+                    execution.TransportTotals
+                }),
+                shortageReassessments = result.Simulation.ShortageReassessments,
                 replanningDiagnostics = result.Simulation.ReplanningDiagnostics,
                 replanningSummary = result.Simulation.ReplanningSummary
             },
@@ -314,6 +328,10 @@ static int RunIntegratedScenario(string[] arguments)
             Console.WriteLine($"Critical needs: {result.CriticalShortages.Count}; supply proposals: {result.SupplyMissions.Count}; scheduled generated missions: {result.Scheduling.Improved.Assignments.Count(a => result.SupplyMissions.Any(m => m.Mission.Id == a.Mission.Id))}");
             Console.WriteLine($"Completed/failed missions: {result.Simulation.Statistics.MissionsCompleted}/{result.Simulation.Statistics.MissionsFailed}; shortage: {result.Simulation.Statistics.ResourceShortageUnits:G}; quality index: {result.Simulation.Score.Total:G}");
             Console.WriteLine($"Replanning: local {result.Simulation.ReplanningSummary.LocalizedRepairs}; global {result.Simulation.ReplanningSummary.FullReplans}; fallbacks {result.Simulation.ReplanningSummary.Fallbacks}");
+            foreach (var execution in result.Simulation.ExecutedMissions)
+                Console.WriteLine($"Dispatched mission {execution.MissionId} on ship {execution.SpacecraftId}: routes [{string.Join(",", execution.DispatchedRouteIds)}], {execution.CargoAmount:G} {execution.CargoType}, {execution.DepartureHours:G}→{execution.ArrivalHours:G}h, final {execution.FinalState}.");
+            foreach (var reassessment in result.Simulation.ShortageReassessments)
+                Console.WriteLine($"Shortage reassessment after event {reassessment.EventId} at {reassessment.AtHours:G}h: generated [{string.Join(",", reassessment.NewMissionIds)}]; {string.Join(" ", reassessment.Notes)}");
             foreach (var warning in report.warnings) Console.WriteLine($"Warning: {warning}");
         }
         return 0;

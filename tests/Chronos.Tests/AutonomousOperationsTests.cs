@@ -91,6 +91,25 @@ public sealed class AutonomousOperationsTests
     }
 
     [Fact]
+    public void ForecastStressChangesForecastAssumptionsButNotInitialSimulationRates()
+    {
+        var scenario = SupplyScenario(stockAtDonor: 20, routeAvailable: true,
+            cargoCapacity: 10, fuel: 10, routeFuel: 1, routeTime: 1);
+        var baseline = AutonomousOperationsService.Run(scenario,
+            new AutonomousOperationsOptions(new Chronos.Algorithms.Forecasting.ForecastPolicy(10)));
+        var stressed = AutonomousOperationsService.Run(scenario,
+            new AutonomousOperationsOptions(new Chronos.Algorithms.Forecasting.ForecastPolicy(10,
+                productionLossFraction: 0.5, consumptionIncreaseFraction: 0.5)));
+
+        Assert.NotEqual(baseline.Forecasts[new(2, ResourceType.Food)].Projection.UnmetDemand,
+            stressed.Forecasts[new(2, ResourceType.Food)].Projection.UnmetDemand);
+        var original = scenario.GetLocation(2).Resources[ResourceType.Food];
+        var simulated = stressed.Simulation.Galaxy.GetLocation(2).Resources[ResourceType.Food];
+        Assert.Equal(original.ProductionPerHour, simulated.ProductionPerHour);
+        Assert.Equal(original.ConsumptionPerHour, simulated.ConsumptionPerHour);
+    }
+
+    [Fact]
     public void DeterministicAutonomousRescueFixtureUsesActualForecastAllocationAndSimulation()
     {
         var scenario = ScenarioExamples.CreateAll()["autonomous-rescue"];
@@ -101,7 +120,17 @@ public sealed class AutonomousOperationsTests
         var proposal = Assert.Single(result.SupplyMissions);
         Assert.Equal((1, 3, 7d), (proposal.Mission.OriginId, proposal.Mission.DestinationId, proposal.Mission.CargoAmount));
         Assert.Equal(new[] { 10, 11 }, proposal.Provenance.ProposedRouteIds);
+        Assert.Equal(new[] { 10, 11 }, result.Scheduling.Improved.Assignments
+            .Single(item => item.Mission.Id == proposal.Mission.Id).DeliveryLeg.RouteIds);
         Assert.Equal(MissionState.Completed, result.Simulation.Missions.Single().State);
+        var execution = Assert.Single(result.Simulation.ExecutedMissions);
+        Assert.Equal(proposal.Mission.Id, execution.MissionId);
+        Assert.Equal(new[] { 13, 11 }, execution.DispatchedRouteIds);
+        Assert.Equal(MissionState.InTransit, execution.StateAtDispatch);
+        Assert.Equal(MissionState.Completed, execution.FinalState);
+        Assert.Equal(ResourceType.Food, execution.CargoType);
+        Assert.Equal(proposal.Mission.CargoAmount, execution.CargoAmount);
+        Assert.Equal(result.Simulation.TransportTotals.Distance, execution.TransportTotals.Distance);
         Assert.Equal(1, result.Simulation.Statistics.MissionsDispatched);
         Assert.Equal(1, result.Simulation.Statistics.DynamicEventsHandled);
         Assert.True(result.Simulation.Galaxy.GetRoute(10).Metrics.IsAvailable == false);

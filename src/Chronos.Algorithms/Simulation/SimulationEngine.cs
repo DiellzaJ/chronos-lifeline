@@ -22,9 +22,16 @@ public static class SimulationEngine
         Run(scenario, new GlobalBaselineReplanningStrategy());
 
     public static SimulationResult Run(SimulationScenario scenario, ISimulationReplanningStrategy replanningStrategy)
+        => Run(scenario, replanningStrategy, null, null);
+
+    public static SimulationResult Run(SimulationScenario scenario, ISimulationReplanningStrategy replanningStrategy,
+        ISimulationShortageReassessmentPolicy? shortagePolicy,
+        SimulationShortageReassessmentLimits? shortageLimits)
     {
         ArgumentNullException.ThrowIfNull(scenario);
         ArgumentNullException.ThrowIfNull(replanningStrategy);
+        if (shortagePolicy is not null && shortageLimits is null)
+            throw new ArgumentNullException(nameof(shortageLimits), "Shortage reassessment requires explicit work limits.");
         var started = Stopwatch.GetTimestamp();
         var graph = SimulationScenario.Clone(scenario.Galaxy);
         var ships = scenario.Spacecraft.ToDictionary(ship => ship.Id);
@@ -43,6 +50,9 @@ public static class SimulationEngine
 
         var checkpoints = new List<SimulationCheckpoint>();
         var replanningDiagnostics = new List<SimulationReplanningDiagnostic>();
+        var executedMissions = new List<SimulationMissionExecution>();
+        var shortageReassessments = new List<SimulationShortageReassessmentDiagnostic>();
+        var reassessmentGeneratedMissionIds = new HashSet<int>();
         MissionScheduleResult? finalPlan = null;
         var now = 0d;
         var accountedHours = 0d;
@@ -61,6 +71,8 @@ public static class SimulationEngine
         var transportRisk = 0d;
         var transportOperatingCost = 0d;
         var replanTicks = 0L;
+        var reassessmentCount = 0;
+        var generatedByReassessment = 0;
 
         void Replan(int? eventId = null, string eventType = "initial")
         {
@@ -124,6 +136,55 @@ public static class SimulationEngine
                     ApplyEvent(item.Event!, graph, ships, missions, inFlight,
                         ref failed, ref eventsHandled);
                     Replan(item.Event!.Id, item.Event.GetType().Name);
+                    if (shortagePolicy is not null && ShouldReassessShortage(item.Event) &&
+                        reassessmentCount < shortageLimits!.MaximumReassessments)
+                    {
+                        reassessmentCount++;
+                        var reservedIds = missions.Keys.Concat(scenario.Events.OfType<MissionGeneratedEvent>()
+                            .Select(generated => generated.Mission.Id)).ToHashSet();
+                        var inFlightDeliveries = inFlight.Values.Select(shipment => new SimulationInFlightDelivery(
+                            shipment.Assignment.Mission.Id, shipment.Ship.Id,
+                            shipment.Assignment.Mission.DestinationId, shipment.Assignment.Mission.CargoType,
+                            shipment.Assignment.Mission.CargoAmount, shipment.Assignment.ArrivalHours)).ToArray();
+                        var remainingGeneratedLimit = Math.Max(0,
+                            shortageLimits.MaximumGeneratedMissions - generatedByReassessment);
+                        var availableForReassessment = ships.Values.OrderBy(ship => ship.Id).Select(ship =>
+                            new Spacecraft(ship.Id, ship.Name, ship.LocationId, ship.CargoCapacity,
+                                ship.FuelCapacity, ship.CurrentFuel, ship.Speed,
+                                Math.Max(now, ship.AvailableAtHours), ship.Reliability,
+                                ship.OperatingCostPerHour, ship.Capabilities)).ToArray();
+                        var reassessment = shortagePolicy.Reassess(new(graph,
+                            availableForReassessment,
+                            missions.Values.OrderBy(mission => mission.Id).ToArray(), finalPlan,
+                            inFlightDeliveries, item.Event, now, scenario.EndTimeHours, reservedIds,
+                            reassessmentGeneratedMissionIds, reassessmentCount,
+                            remainingGeneratedLimit, scenario.Scheduling));
+                        var newIds = new List<int>();
+                        foreach (var mission in reassessment.NewMissions)
+                        {
+                            if (remainingGeneratedLimit <= newIds.Count)
+                                throw new InvalidOperationException("Shortage policy exceeded the configured generated-mission limit.");
+                            if (mission.State != MissionState.Pending || reservedIds.Contains(mission.Id))
+                                throw new InvalidOperationException($"Shortage policy returned non-pending or duplicate mission {mission.Id}.");
+                            _ = graph.GetLocation(mission.OriginId);
+                            _ = graph.GetLocation(mission.DestinationId);
+                            missions.Add(mission.Id, mission);
+                            reservedIds.Add(mission.Id);
+                            reassessmentGeneratedMissionIds.Add(mission.Id);
+                            newIds.Add(mission.Id);
+                        }
+                        generatedByReassessment += newIds.Count;
+                        shortageReassessments.Add(new(item.Event.Id, now, reassessmentCount,
+                            Array.AsReadOnly(newIds.ToArray()), Array.AsReadOnly(reassessment.Notes.ToArray())));
+                        if (newIds.Count > 0)
+                            Replan(item.Event.Id, "ShortageReassessment");
+                    }
+                    else if (shortagePolicy is not null && ShouldReassessShortage(item.Event))
+                    {
+                        shortageReassessments.Add(new(item.Event.Id, now, reassessmentCount,
+                            Array.AsReadOnly(Array.Empty<int>()),
+                            Array.AsReadOnly(new[] { "Configured event reassessment limit reached; this event was not reassessed." })));
+                    }
                     break;
                 case QueueKind.Dispatch:
                     if (item.Generation != generation || !ships.TryGetValue(item.Assignment!.SpacecraftId, out var ship))
@@ -144,6 +205,14 @@ public static class SimulationEngine
                     transportRisk = SumFinite(transportRisk, deliveryTotals.RiskExposure);
                     transportOperatingCost = SumFinite(transportOperatingCost,
                         deliveryTotals.TravelTimeHours * ship.OperatingCostPerHour);
+                    executedMissions.Add(new(item.Assignment.Mission.Id, ship.Id, now,
+                        item.Assignment.ArrivalHours,
+                        Array.AsReadOnly(item.Assignment.DeliveryLeg.RouteIds.ToArray()),
+                        item.Assignment.Mission.CargoType, item.Assignment.Mission.CargoAmount,
+                        MissionState.InTransit, MissionState.InTransit,
+                        new(deliveryTotals.Distance, deliveryTotals.TravelTimeHours, deliveryTotals.Fuel,
+                            deliveryTotals.RiskExposure,
+                            deliveryTotals.TravelTimeHours * ship.OperatingCostPerHour)));
                     queue.Enqueue(new(QueueKind.Arrival, Assignment: item.Assignment, Generation: item.Generation),
                         (item.Assignment.ArrivalHours, (int)QueueKind.Arrival, item.Assignment.Mission.Id));
                     break;
@@ -177,10 +246,19 @@ public static class SimulationEngine
             replanningDiagnostics.Count(item => item.Feasible),
             replanningDiagnostics.Count(item => !item.Feasible),
             TimeSpan.FromTicks(replanningDiagnostics.Sum(item => item.Elapsed.Ticks)));
+        var finalStates = missions.ToDictionary(item => item.Key, item => item.Value.State);
+        var finalizedExecutions = executedMissions.Select(item => item with
+        {
+            FinalState = finalStates.GetValueOrDefault(item.MissionId, MissionState.Failed)
+        }).ToArray();
         return new SimulationResult(graph, ships.Values, missions.Values, checkpoints, finalPlan, score, stats,
             replanningStrategy.Kind, replanningDiagnostics, replanningSummary,
-            new(transportDistance, transportTravelTime, transportFuel, transportRisk, transportOperatingCost));
+            new(transportDistance, transportTravelTime, transportFuel, transportRisk, transportOperatingCost),
+            finalizedExecutions, shortageReassessments);
     }
+
+    private static bool ShouldReassessShortage(DynamicEvent item) =>
+        item is ResourceChangedEvent or ColonyDiscoveredEvent;
 
     private static int CountChangedAssignments(Dictionary<int, MissionAssignment>? previous,
         IEnumerable<MissionAssignment> current)

@@ -6,8 +6,11 @@ using Chronos.Evaluation.Datasets;
 namespace Chronos.Evaluation.Benchmarking;
 
 public sealed record SchedulingBenchmarkReport(string Tier, int Seed, int Warmups,
-    int Repetitions, int ImprovementAttempts, int RequestedMissions, int SpacecraftCount,
-    bool FirstFeasibleMissionAccountingValid, bool BoundedImprovementMissionAccountingValid,
+    int Repetitions, int ImprovementAttempts, int LocationCount, int RouteCount,
+    int RequestedMissions, int SpacecraftCount,
+    bool FirstFeasiblePlanValid, bool BoundedImprovementPlanValid,
+    string? FirstFeasibleValidationFailure, string? BoundedImprovementValidationFailure,
+    int BoundedImprovementAttemptsObserved, int BoundedImprovementAcceptedMovesObserved,
     long? ProcessPeakWorkingSetBytes, string Runtime, string OperatingSystem, string ProcessArchitecture,
     string MemoryMeasurement,
     PlanBenchmark FirstFeasible, PlanBenchmark BoundedImprovement);
@@ -44,8 +47,15 @@ public static class SchedulingBenchmarkRunner
         for (var i = 0; i < warmups; i++) { _ = Baseline(); _ = Improved(); }
         var baseline = Measure(Baseline, repetitions);
         var improved = Measure(Improved, repetitions);
-        var baselineValid = baseline.All(sample => ValidateAccounting(dataset.Missions, sample.Plan));
-        var improvedValid = improved.All(sample => ValidateAccounting(dataset.Missions, sample.Plan));
+        var baselineFailures = baseline.Select(sample => MissionScheduleBenchmarkValidator.TryValidate(
+            dataset.Graph, dataset.Spacecraft, dataset.Missions, sample.Plan, options, out var failure)
+            ? null : failure).Where(item => item is not null).Distinct().ToArray();
+        var improvedFailures = improved.Select(sample => MissionScheduleBenchmarkValidator.TryValidate(
+            dataset.Graph, dataset.Spacecraft, dataset.Missions, sample.Plan, options, out var failure)
+            ? null : failure).Where(item => item is not null).Distinct().ToArray();
+        var baselineValid = baselineFailures.Length == 0;
+        var improvedValid = improvedFailures.Length == 0;
+        var medianImproved = improved.OrderBy(item => item.Milliseconds).ElementAt(improved.Count / 2).Plan;
         long? processPeak = null;
         try
         {
@@ -56,7 +66,10 @@ public static class SchedulingBenchmarkRunner
         catch (Exception exception) when (exception is InvalidOperationException or System.ComponentModel.Win32Exception or NotSupportedException)
         { }
         return new(dataset.Tier.Name, dataset.Seed, warmups, repetitions, improvementAttempts,
-            dataset.Missions.Count, dataset.Spacecraft.Count, baselineValid, improvedValid,
+            dataset.Graph.LocationCount, dataset.Graph.RouteCount, dataset.Missions.Count,
+            dataset.Spacecraft.Count, baselineValid, improvedValid,
+            baselineFailures.FirstOrDefault(), improvedFailures.FirstOrDefault(),
+            medianImproved.Statistics.ImprovementAttempts, medianImproved.Statistics.AcceptedImprovements,
             processPeak, RuntimeInformation.FrameworkDescription, RuntimeInformation.OSDescription,
             RuntimeInformation.ProcessArchitecture.ToString(),
             "Managed allocation is measured per calling thread for each run. Process.PeakWorkingSet64 " +
@@ -89,14 +102,4 @@ public static class SchedulingBenchmarkRunner
             median.Plan.TotalRouteScore);
     }
 
-    private static bool ValidateAccounting(IReadOnlyList<Chronos.Core.Domain.Mission> requested,
-        MissionScheduleResult result)
-    {
-        var assigned = result.Assignments.Select(item => item.Mission.Id).ToArray();
-        var unscheduled = result.Unscheduled.Select(item => item.Mission.Id).ToArray();
-        return assigned.Distinct().Count() == assigned.Length &&
-               unscheduled.Distinct().Count() == unscheduled.Length &&
-               !assigned.Intersect(unscheduled).Any() &&
-               assigned.Concat(unscheduled).Order().SequenceEqual(requested.Select(item => item.Id).Order());
-    }
 }

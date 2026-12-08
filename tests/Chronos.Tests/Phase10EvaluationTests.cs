@@ -95,10 +95,32 @@ public sealed class Phase10EvaluationTests
         Assert.InRange(report.BoundedImprovement.AssignedMissions, 0, 50);
         Assert.Equal(50, report.RequestedMissions);
         Assert.Equal(10, report.SpacecraftCount);
-        Assert.True(report.FirstFeasibleMissionAccountingValid);
-        Assert.True(report.BoundedImprovementMissionAccountingValid);
+        Assert.True(report.FirstFeasiblePlanValid, report.FirstFeasibleValidationFailure);
+        Assert.True(report.BoundedImprovementPlanValid, report.BoundedImprovementValidationFailure);
+        Assert.InRange(report.BoundedImprovementAttemptsObserved, 0, 1);
+        Assert.InRange(report.BoundedImprovementAcceptedMovesObserved, 0,
+            report.BoundedImprovementAttemptsObserved);
         Assert.False(string.IsNullOrWhiteSpace(report.Runtime));
         Assert.False(string.IsNullOrWhiteSpace(report.ProcessArchitecture));
+    }
+
+    [Fact]
+    public void ControlledSchedulingWorkloadReportsGraphFleetAndValidatedPlans()
+    {
+        var tier = new DatasetTier("controlled-50", 100, 500, 50);
+        var dataset = GalaxyDatasetGenerator.Generate(tier, 42);
+        var report = SchedulingBenchmarkRunner.Run(dataset, repetitions: 1, warmups: 0,
+            improvementAttempts: 2);
+
+        Assert.Equal(100, report.LocationCount);
+        Assert.Equal(500, report.RouteCount);
+        Assert.Equal(50, report.RequestedMissions);
+        Assert.Equal(10, report.SpacecraftCount);
+        Assert.True(report.FirstFeasiblePlanValid, report.FirstFeasibleValidationFailure);
+        Assert.True(report.BoundedImprovementPlanValid, report.BoundedImprovementValidationFailure);
+        Assert.InRange(report.BoundedImprovementAttemptsObserved, 0, 2);
+        Assert.InRange(report.BoundedImprovementAcceptedMovesObserved, 0,
+            report.BoundedImprovementAttemptsObserved);
     }
 
     [Fact]

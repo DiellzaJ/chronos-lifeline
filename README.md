@@ -434,23 +434,20 @@ The bounded improvement raised reported utility on both seeds, while runtime and
 
 #### Mission scheduling scalability check
 
-The Phase 14 rerun used the same generated Small tier (100 locations, 500 routes, 50 missions, 10 ships), one warmup, three measured repetitions and four order-relocation attempts. Each raw record reports the requested mission count, actual assignments, mission-accounting validation, runtime range, managed allocation, runtime and OS. Across seeds 42 and 43, first-feasible assigned 11 and 12 missions; bounded improvement assigned 12 on both. The bounded method had higher utility in both cases and also higher runtime and managed allocation. These results reproduce the Phase 13 workload size with a validation flag; they do not establish performance growth with mission count.
+The final controlled scheduling matrix fixed the generated graph at 100 locations and 500 directed routes while varying requested missions over 50, 100 and 200. The generated fleet scales with the request count (10, 20 and 40 ships), so these runs vary both mission and fleet size. Each seed used one warmup, three timed repetitions, and four permitted improvement attempts; the same scheduling options were used for first-feasible and bounded-improvement modes. Fixture creation is outside the timed algorithm calls. An independent validator checked mission accounting, capacities, constraints, route continuity and metrics, inventory reservations, ship fuel and sequential availability. Every recorded plan passed.
 
-| Seed | Method | Median ms (min–max) | Median managed bytes | Utility | Assigned / requested | Route score | Accounting valid |
-|---:|---|---:|---:|---:|---:|---:|:---:|
-| 42 | First feasible | 25.4537 (25.1430–28.5515) | 7,278,936 | 3,202 | 11 / 50 | 20.116969 | Yes |
-| 42 | Bounded improvement | 175.3942 (74.9378–192.6313) | 50,566,400 | 3,268 | 12 / 50 | 20.388018 | Yes |
-| 43 | First feasible | 28.1688 (27.7905–28.6952) | 8,783,816 | 5,158 | 12 / 50 | 31.878686 | Yes |
-| 43 | Bounded improvement | 189.0146 (47.2218–230.1564) | 70,779,656 | 5,374 | 12 / 50 | 31.327444 | Yes |
+| Seed | Missions / ships | First feasible: median ms (range); allocated MiB; utility; assigned | Bounded improvement: median ms (range); allocated MiB; utility; assigned | Attempts / accepted | Route score (first / bounded) |
+|---:|---:|---|---|---:|---:|
+| 42 | 50 / 10 | 25.676 (25.486–29.409); 6.94; 3,202; 11 | 180.456 (128.988–200.957); 48.22; 3,268; 12 | 4 / 0 | 20.117 / 20.388 |
+| 43 | 50 / 10 | 28.284 (27.919–28.367); 8.38; 5,158; 12 | 99.385 (90.642–259.589); 67.50; 5,374; 12 | 4 / 0 | 31.879 / 31.327 |
+| 42 | 100 / 20 | 58.298 (58.051–58.796); 20.48; 9,963; 25 | 205.909 (120.085–375.371); 167.11; 9,577; 26 | 4 / 0 | 47.401 / 45.935 |
+| 43 | 100 / 20 | 47.886 (47.789–47.890); 21.91; 9,342; 25 | 152.122 (149.778–281.340); 221.01; 10,878; 27 | 4 / 0 | 58.210 / 57.473 |
+| 42 | 200 / 40 | 43.391 (42.946–44.078); 70.04; 20,217; 58 | 416.298 (412.817–421.634); 621.89; 22,585; 64 | 4 / 1 | 96.222 / 96.751 |
+| 43 | 200 / 40 | 45.850 (45.162–46.117); 73.84; 23,209; 55 | 501.827 (501.233–503.156); 752.89; 22,717; 59 | 4 / 0 | 103.705 / 98.947 |
 
-Commands:
+The bounded scheduler accepted one move in one of six runs. Its utility and assignment count sometimes rose and sometimes fell relative to first-feasible; these heuristic results do not establish a quality advantage. It took more time and allocated more managed memory in each measured pair. The 200-mission broad PULSE fixtures below also allocated about 1.4 GB per measured full/PULSE comparison. Peak process working set remained unavailable, so these allocation figures are not peak-memory measurements. The original 500-mission Medium-tier timeout record is preserved at [`phase14-scheduling-medium-seed-42-timeout.json`](results/phase14-scheduling-medium-seed-42-timeout.json); it has not been replaced with new measurements. The new 50/100/200 mission runs use a controlled 100-location/500-route graph and are not the original Medium tier.
 
-```sh
-dotnet run -c Release --no-build --project src/Chronos.Cli -- schedule-benchmark small 3 42 4
-dotnet run -c Release --no-build --project src/Chronos.Cli -- schedule-benchmark small 3 43 4
-```
-
-A Medium tier run (1,000 locations, 10,000 routes, 500 missions, seed 42, four improvement attempts) was manually stopped after 60 seconds before a complete measurement was emitted. Its status and the absence of metrics are recorded in [`phase14-scheduling-medium-seed-42-timeout.json`](results/phase14-scheduling-medium-seed-42-timeout.json). Large and Extreme scheduling runs were not attempted; the scheduling benchmark runner and CLI now reject workloads above 500 missions before running scheduling, based on the observed Medium-tier timeout. Raw completed Small-tier runs: [`phase14-scheduling-small-seed-42.json`](results/phase14-scheduling-small-seed-42.json), [`phase14-scheduling-small-seed-43.json`](results/phase14-scheduling-small-seed-43.json).
+Raw controlled scheduling results: [50 seed 42](results/final-scheduling-scalability-50-seed-42.json), [50 seed 43](results/final-scheduling-scalability-50-seed-43.json), [100 seed 42](results/final-scheduling-scalability-100-seed-42.json), [100 seed 43](results/final-scheduling-scalability-100-seed-43.json), [200 seed 42](results/final-scheduling-scalability-200-seed-42.json), [200 seed 43](results/final-scheduling-scalability-200-seed-43.json).
 
 #### Pareto pruning ablation
 
@@ -486,24 +483,41 @@ On the checked-in small PULSE comparison fixture, first-feasible scheduling had 
 
 #### Controlled PULSE scalability and event impact
 
-The new controlled workload contains 100 requested and 100 initially assigned missions, 100 spacecraft, 202 locations, and 182 directed routes. Each mission has distinct ship and inventory dependencies; affected missions share one route and have an active parallel backup. The benchmark runs one warmup and three measured comparisons for each deterministic seed (42 and 43). Every comparison uses the same post-event graph for Full Improved and PULSE; the event blocks a real route used by the prior plan. Direct route impacts and dependency closures were 1 and 1 missions (localized), 10 and 10 (moderate), and 80 and 80 (broad). PULSE localized the first two cases and exceeded its configured 25-mission affected-set cap in the broad case, invoking global fallback on all three measured repetitions.
+The final controlled PULSE matrix ran 25, 50, 100 and 200 missions with seeds 42 and 43, one warmup and three measured repetitions. Event cases block a route used by the initial schedule. For each event, the report compares full rebuild and PULSE under two matching scheduler configurations: zero improvement attempts, and a bounded two-attempt setting. Runtime excludes workload construction. Every side-by-side plan passed independent feasibility validation. Each report records graph size, direct route impacts, PULSE dependency closure, potentially unaffected missions, output assignment and utility, route score, observed attempts and accepted moves, plus median/minimum/maximum runtime and managed allocation.
 
-| Seed | Event case | Full median ms / managed bytes | PULSE median ms / managed bytes | Preserved / repaired | Utility (full / PULSE) | Assigned missions / route score (full / PULSE) | PULSE behavior |
-|---:|---|---:|---:|---:|---:|---|---|
-| 42 | Localized (1%) | 5.7035 / 9,168,808 | 0.2472 / 327,856 | 99 / 1 | 1,341 / 1,341 | 100 / 100; 4.2917 / 4.2917 | Localized, 3/3 runs |
-| 42 | Moderate (10%) | 7.7227 / 10,628,136 | 0.5590 / 640,560 | 90 / 10 | 1,341 / 1,341 | 100 / 100; 5.4167 / 5.4167 | Localized, 3/3 runs |
-| 42 | Broad (80%) | 19.1568 / 89,078,272 | 20.1497 / 89,358,568 | 20 / 80 | 1,341 / 1,341 | 100 / 100; 14.1667 / 14.1667 | Global fallback, 3/3 runs |
-| 43 | Localized (1%) | 5.8677 / 9,176,320 | 0.2582 / 327,856 | 99 / 1 | 1,350 / 1,350 | 100 / 100; 4.2917 / 4.2917 | Localized, 3/3 runs |
-| 43 | Moderate (10%) | 8.0981 / 10,657,008 | 0.6037 / 650,080 | 90 / 10 | 1,350 / 1,350 | 100 / 100; 5.4167 / 5.4167 | Localized, 3/3 runs |
-| 43 | Broad (80%) | 16.3984 / 82,350,768 | 17.6831 / 82,631,064 | 20 / 80 | 1,350 / 1,350 | 100 / 100; 14.1667 / 14.1667 | Global fallback, 3/3 runs |
+| Missions | Locations | Localized routes / direct / closure / unaffected | Moderate routes / direct / closure / unaffected | Broad routes / direct / closure / unaffected | Ships / initially assigned |
+|---:|---:|---:|---:|---:|---:|
+| 25 | 52 | 28 / 1 / 1 / 24 | 30 / 3 / 3 / 22 | 47 / 20 / 20 / 5 | 25 / 25 |
+| 50 | 102 | 53 / 1 / 1 / 49 | 57 / 5 / 5 / 45 | 92 / 40 / 40 / 10 | 50 / 50 |
+| 100 | 202 | 103 / 1 / 1 / 99 | 112 / 10 / 10 / 90 | 182 / 80 / 80 / 20 | 100 / 100 |
+| 200 | 402 | 204 / 2 / 2 / 198 | 222 / 20 / 20 / 180 | 362 / 160 / 160 / 40 | 200 / 200 |
 
-The new reproducible command is `dotnet run -c Release --project src/Chronos.Cli -- pulse-scalability-benchmark 100 3 42 120 --json results/pulse-scalability-controlled-100-seed-42.json` (replace seed with 43 for the second file). Here `120` is a soft per-case seconds threshold checked between complete synchronous comparisons; there is no built-in hard algorithm interruption.
+Each runtime cell is full rebuild / PULSE median milliseconds, listed as seed 42 / seed 43. Bounded move counts show attempts / accepted moves for full / PULSE, again in seed order. Quality and route-score values matched between full and PULSE in every corresponding event and configuration, and all plans retained the full mission assignments. `Local / fallback` shows counts across the three measured repetitions. Fallback does not claim local preservation or repair: those fields are null, while full-workload replanned count and final assignment count are reported separately.
+
+| Missions | Event | Direct / closure / unaffected | Zero attempts: full / PULSE median ms (seed 42; 43) | Two attempts: full / PULSE median ms (seed 42; 43) | Two-attempt moves: full; PULSE (seed 42; 43) | Local / fallback runs |
+|---:|---|---:|---|---|---|---:|
+| 25 | Localized | 1 / 1 / 24 | 0.4755 / 0.0984; 0.5075 / 0.0881 | 0.9973 / 0.0750; 0.9861 / 0.0765 | 2/0; 0/0; 2/0; 0/0 | 3 / 0 |
+| 25 | Moderate | 3 / 3 / 22 | 0.4904 / 0.0914; 0.5097 / 0.1145 | 1.5137 / 0.1348; 1.1762 / 0.1326 | 2/0; 2/0; 2/0; 2/0 | 3 / 0 |
+| 25 | Broad | 20 / 20 / 5 | 2.5839 / 2.5699; 2.7998 / 2.8081 | 5.8000 / 5.7336; 6.0182 / 5.9929 | 2/0; 2/0; 2/0; 2/0 | 0 / 3 |
+| 50 | Localized | 1 / 1 / 49 | 4.9461 / 0.4462; 1.7410 / 0.1864 | 3.8795 / 0.1452; 3.9537 / 0.1423 | 2/0; 0/0; 2/0; 0/0 | 3 / 0 |
+| 50 | Moderate | 5 / 5 / 45 | 1.8738 / 0.2206; 2.0218 / 0.1958 | 4.4297 / 0.3137; 4.5105 / 0.2959 | 2/0; 2/0; 2/0; 2/0 | 3 / 0 |
+| 50 | Broad | 40 / 40 / 10 | 19.5862 / 18.7911; 17.9671 / 18.2640 | 6.2230 / 6.5185; 24.0677 / 24.4589 | 2/0; 2/0; 2/0; 2/0 | 0 / 3 |
+| 100 | Localized | 1 / 1 / 99 | 6.0137 / 0.2582; 6.1627 / 0.2816 | 14.0770 / 0.2702; 14.3661 / 0.2980 | 2/0; 0/0; 2/0; 0/0 | 3 / 0 |
+| 100 | Moderate | 10 / 10 / 90 | 8.1582 / 0.5969; 8.2904 / 0.6123 | 18.1727 / 0.9940; 18.1863 / 1.0677 | 2/0; 2/0; 2/0; 2/0 | 3 / 0 |
+| 100 | Broad | 80 / 80 / 20 | 18.7405 / 20.2569; 18.7524 / 18.8705 | 42.8532 / 44.7569; 41.2772 / 42.3702 | 2/0; 2/0; 2/0; 2/0 | 0 / 3 |
+| 200 | Localized | 2 / 2 / 198 | 23.4569 / 0.5607; 23.8812 / 0.5364 | 54.4795 / 0.6090; 56.4279 / 0.6883 | 2/0; 2/0; 2/0; 2/0 | 3 / 0 |
+| 200 | Moderate | 20 / 20 / 180 | 44.5958 / 2.8580; 43.2022 / 2.7930 | 48.9558 / 2.5273; 54.8208 / 3.0617 | 2/0; 2/0; 2/0; 2/0 | 3 / 0 |
+| 200 | Broad | 160 / 160 / 40 | 157.2016 / 150.1560; 159.4999 / 150.1779 | 338.7768 / 330.4067; 351.7285 / 340.4574 | 2/0; 2/0; 2/0; 2/0 | 0 / 3 |
+
+The bounded comparison makes improvement work visible: full rebuild observed two attempts in every case and accepted no moves; PULSE observed two attempts for nonsingleton repairs and zero attempts for singleton localized repairs. Fallback ran the global scheduler under the same attempt limit. Time did not uniformly favor PULSE: broad impact was near full rebuild at 25 and 100 missions, and could be faster or slower across seeds at 50 and 200. These values describe this sparse, disjoint-dependency fixture and do not establish general speedups. The 200-mission broad bounded case allocated about 1.4 GB per measured comparison; this is a material practical cost even though the run completed. `Process.PeakWorkingSet64` returned null in all benchmark processes; managed allocation is not peak memory.
 
 ![PULSE runtime and managed allocations across controlled event sizes](assets/figures/pulse-scalability.svg)
 
-*Figure 5. Log-scale grouped bars show Full Improved and PULSE results for each seed and event impact. Managed allocations are shown in MiB and are not peak memory.*
+*Figure 5. Full rebuild and PULSE medians for the bounded two-attempt setting, aggregated across seeds 42 and 43. Log axes are used. Exact per-seed ranges and allocation values are in the raw JSON; managed allocation is not peak memory.*
 
-Both localized cases preserved every unaffected assignment, repaired each affected mission, retained all 100 assignments and matched full replanning on utility and route score. The localized/mode speed differences are specific to this sparse-dependency fixture; they are not estimates for arbitrary route, resource or ship disruptions. The broad case is reported as fallback, not as localized performance: its time was similar to Full Improved (slightly lower in seed 42 and higher in seed 43), with slightly higher managed allocation and unchanged quality. The two-seed sample is too small to infer a general advantage. Raw JSON: [`pulse-scalability-controlled-100-seed-42.json`](results/pulse-scalability-controlled-100-seed-42.json), [`pulse-scalability-controlled-100-seed-43.json`](results/pulse-scalability-controlled-100-seed-43.json). The benchmark has an explicit maximum of 500 missions and a soft timeout checked between synchronous comparisons; it does not forcibly interrupt a long-running algorithm call.
+The new controlled scheduling command is `schedule-scalability-benchmark [missions:50|100|200] [repetitions] [seed] [improvement-attempts]`; it uses 100 locations and 500 routes, and reports the fleet size generated for each mission count. PULSE runs retain the 500-mission cap. Each experiment was additionally supervised by a separate process with a hard 60-second timeout. No experiment hit its hard limit or the runner soft threshold. The previously recorded 500-mission Medium-tier timeout remains unchanged.
+
+Raw controlled PULSE JSON: [25 seed 42](results/final-pulse-scalability-25-seed-42.json), [25 seed 43](results/final-pulse-scalability-25-seed-43.json), [50 seed 42](results/final-pulse-scalability-50-seed-42.json), [50 seed 43](results/final-pulse-scalability-50-seed-43.json), [100 seed 42](results/final-pulse-scalability-100-seed-42.json), [100 seed 43](results/final-pulse-scalability-100-seed-43.json), [200 seed 42](results/final-pulse-scalability-200-seed-42.json), [200 seed 43](results/final-pulse-scalability-200-seed-43.json). Each includes per-comparison runtime min/median/max and managed allocations. Raw controlled scheduling results: [50 seed 42](results/final-scheduling-scalability-50-seed-42.json), [50 seed 43](results/final-scheduling-scalability-50-seed-43.json), [100 seed 42](results/final-scheduling-scalability-100-seed-42.json), [100 seed 43](results/final-scheduling-scalability-100-seed-43.json), [200 seed 42](results/final-scheduling-scalability-200-seed-42.json), [200 seed 43](results/final-scheduling-scalability-200-seed-43.json). Existing Phase 14 raw files were retained.
 
 ### 7. Correctness evidence and limits
 

@@ -63,6 +63,8 @@ if (args.Length > 0 && args[0] == "pulse-scalability-benchmark")
     return await EvaluationCommands.PulseScalabilityBenchmark(args);
 if (args.Length > 0 && args[0] == "schedule-benchmark")
     return EvaluationCommands.ScheduleBenchmark(args);
+if (args.Length > 0 && args[0] == "schedule-scalability-benchmark")
+    return EvaluationCommands.ScheduleScalabilityBenchmark(args);
 if (args.Length > 0 && args[0] == "integrated-benchmark")
     return EvaluationCommands.IntegratedBenchmark(args);
 if (args.Length > 0 && args[0] == "pruning-benchmark")
@@ -185,6 +187,7 @@ static int Usage()
     Console.Error.WriteLine("       Chronos.Cli pulse-benchmark [repetitions]");
     Console.Error.WriteLine("       Chronos.Cli pulse-scalability-benchmark [missions] [repetitions] [seed] [case-timeout-seconds] [--json path]");
     Console.Error.WriteLine("       Chronos.Cli schedule-benchmark [tier] [repetitions] [seed] [improvement-attempts]");
+    Console.Error.WriteLine("       Chronos.Cli schedule-scalability-benchmark [missions:50|100|200] [repetitions] [seed] [improvement-attempts]");
     Console.Error.WriteLine("       Resources: food, water, energy, fuel, medicine, rare-minerals, construction-materials");
     Console.Error.WriteLine("Legacy demonstration commands use the deterministic example; scenario commands load explicit JSON input.");
     return 1;

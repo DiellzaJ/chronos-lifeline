@@ -208,6 +208,32 @@ internal static class EvaluationCommands
         }
     }
 
+    public static int ScheduleScalabilityBenchmark(string[] args)
+    {
+        if (args.Length is < 2 or > 5) return Usage();
+        try
+        {
+            var missionCount = int.Parse(args[1], NumberStyles.None, CultureInfo.InvariantCulture);
+            if (missionCount is not (50 or 100 or 200))
+                throw new ArgumentOutOfRangeException(nameof(args), "Controlled scheduling mission counts are 50, 100, or 200.");
+            var repetitions = args.Length > 2 ? int.Parse(args[2], NumberStyles.None, CultureInfo.InvariantCulture) : 3;
+            var seed = args.Length > 3 ? int.Parse(args[3], NumberStyles.Integer, CultureInfo.InvariantCulture) : 42;
+            var improvementAttempts = args.Length > 4 ? int.Parse(args[4], NumberStyles.None, CultureInfo.InvariantCulture) : 4;
+            if (repetitions <= 0 || improvementAttempts < 0) return Usage();
+            var tier = new DatasetTier($"controlled-{missionCount}", 100, 500, missionCount);
+            var generated = GalaxyDatasetGenerator.Generate(tier, seed);
+            var report = SchedulingBenchmarkRunner.Run(generated, repetitions,
+                warmups: 1, improvementAttempts);
+            Console.WriteLine(JsonSerializer.Serialize(report, RouteDatasetJson.SerializerOptions));
+            return 0;
+        }
+        catch (Exception exception) when (exception is ArgumentException or FormatException or OverflowException)
+        {
+            Console.Error.WriteLine(exception.Message);
+            return 1;
+        }
+    }
+
     public static int IntegratedBenchmark(string[] args)
     {
         if (args.Length > 3 ||
@@ -313,6 +339,7 @@ internal static class EvaluationCommands
         Console.Error.WriteLine("       Chronos.Cli pulse-benchmark [repetitions]");
         Console.Error.WriteLine("       Chronos.Cli pulse-scalability-benchmark [missions] [repetitions] [seed] [soft-case-timeout-seconds] [--json path]");
         Console.Error.WriteLine("       Chronos.Cli schedule-benchmark [tier] [repetitions] [seed] [improvement-attempts]");
+        Console.Error.WriteLine("       Chronos.Cli schedule-scalability-benchmark [missions:50|100|200] [repetitions] [seed] [improvement-attempts]");
         Console.Error.WriteLine("       Chronos.Cli integrated-benchmark [seed-count] [repetitions]");
         Console.Error.WriteLine("       Chronos.Cli pruning-benchmark [tier] [repetitions] [seed]");
         return 1;

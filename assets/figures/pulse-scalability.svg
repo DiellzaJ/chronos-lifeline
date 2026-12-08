@@ -1,42 +1,89 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="560" viewBox="0 0 1000 560" role="img" aria-labelledby="title desc">
-  <title id="title">PULSE controlled scalability: runtime and managed allocation</title>
-  <desc id="desc">Grouped log-scale bars compare Full Improved scheduling and PULSE for localized, moderate, and broad route disruptions on seeds 42 and 43. One hundred missions were assigned before each event. Broad disruption caused global fallback.</desc>
-  <rect width="1000" height="560" fill="white"/>
-  <text x="500" y="30" text-anchor="middle" font-family="Arial" font-size="21" font-weight="bold">PULSE controlled event-impact comparison</text>
-  <text x="500" y="52" text-anchor="middle" font-family="Arial" font-size="12" fill="#555">100 missions assigned before event · one warmup, three repetitions · logarithmic vertical axes</text>
-
-  <text x="270" y="88" text-anchor="middle" font-family="Arial" font-size="16" font-weight="bold">Median runtime (ms)</text>
-  <text x="750" y="88" text-anchor="middle" font-family="Arial" font-size="16" font-weight="bold">Median managed allocation (MiB)</text>
-
-  <g stroke="#ddd" stroke-width="1" font-family="Arial" font-size="11" fill="#444">
-    <line x1="78" y1="155" x2="470" y2="155"/><line x1="78" y1="235" x2="470" y2="235"/><line x1="78" y1="315" x2="470" y2="315"/><line x1="78" y1="395" x2="470" y2="395"/>
-    <line x1="558" y1="155" x2="950" y2="155"/><line x1="558" y1="235" x2="950" y2="235"/><line x1="558" y1="315" x2="950" y2="315"/><line x1="558" y1="395" x2="950" y2="395"/>
-    <text x="70" y="159" text-anchor="end">100</text><text x="70" y="239" text-anchor="end">10</text><text x="70" y="319" text-anchor="end">1</text><text x="70" y="399" text-anchor="end">0.1</text>
-    <text x="550" y="159" text-anchor="end">100</text><text x="550" y="239" text-anchor="end">10</text><text x="550" y="319" text-anchor="end">1</text><text x="550" y="399" text-anchor="end">0.1</text>
-  </g>
-  <g stroke="#555" stroke-width="1.4"><line x1="78" y1="155" x2="78" y2="395"/><line x1="78" y1="395" x2="470" y2="395"/><line x1="558" y1="155" x2="558" y2="395"/><line x1="558" y1="395" x2="950" y2="395"/></g>
-
-  <!-- Runtime, Full Improved / PULSE, seed 42 then seed 43. -->
-  <g>
-    <rect x="111" y="255" width="14" height="140" fill="#1f4e79"/><rect x="129" y="364" width="14" height="31" fill="#5b9bd5"/><rect x="147" y="253" width="14" height="142" fill="#c65911"/><rect x="165" y="362" width="14" height="33" fill="#ed7d31"/>
-    <rect x="246" y="244" width="14" height="151" fill="#1f4e79"/><rect x="264" y="335" width="14" height="60" fill="#5b9bd5"/><rect x="282" y="242" width="14" height="153" fill="#c65911"/><rect x="300" y="333" width="14" height="62" fill="#ed7d31"/>
-    <rect x="381" y="212" width="14" height="183" fill="#1f4e79"/><rect x="399" y="211" width="14" height="184" fill="#5b9bd5"/><rect x="417" y="218" width="14" height="177" fill="#c65911"/><rect x="435" y="215" width="14" height="180" fill="#ed7d31"/>
-  </g>
-  <!-- Managed allocation in MiB, same bar ordering. -->
-  <g>
-    <rect x="591" y="240" width="14" height="155" fill="#1f4e79"/><rect x="609" y="355" width="14" height="40" fill="#5b9bd5"/><rect x="627" y="240" width="14" height="155" fill="#c65911"/><rect x="645" y="355" width="14" height="40" fill="#ed7d31"/>
-    <rect x="726" y="234" width="14" height="161" fill="#1f4e79"/><rect x="744" y="327" width="14" height="68" fill="#5b9bd5"/><rect x="762" y="234" width="14" height="161" fill="#c65911"/><rect x="780" y="326" width="14" height="69" fill="#ed7d31"/>
-    <rect x="861" y="161" width="14" height="234" fill="#1f4e79"/><rect x="879" y="161" width="14" height="234" fill="#5b9bd5"/><rect x="897" y="163" width="14" height="232" fill="#c65911"/><rect x="915" y="163" width="14" height="232" fill="#ed7d31"/>
-  </g>
-  <g font-family="Arial" font-size="12" fill="#333" text-anchor="middle">
-    <text x="145" y="420">Localized · 1%</text><text x="280" y="420">Moderate · 10%</text><text x="415" y="420">Broad · 80%</text>
-    <text x="625" y="420">Localized · 1%</text><text x="760" y="420">Moderate · 10%</text><text x="895" y="420">Broad · 80%</text>
-  </g>
-  <g font-family="Arial" font-size="12">
-    <rect x="118" y="455" width="14" height="14" fill="#1f4e79"/><text x="138" y="467">Full · seed 42</text>
-    <rect x="280" y="455" width="14" height="14" fill="#5b9bd5"/><text x="300" y="467">PULSE · seed 42</text>
-    <rect x="485" y="455" width="14" height="14" fill="#c65911"/><text x="505" y="467">Full · seed 43</text>
-    <rect x="650" y="455" width="14" height="14" fill="#ed7d31"/><text x="670" y="467">PULSE · seed 43</text>
-  </g>
-  <text x="500" y="515" text-anchor="middle" font-family="Arial" font-size="11" fill="#555">PULSE localizes 1% and 10% impact; 80% impact triggers global fallback. Managed allocation is not peak memory.</text>
+<svg xmlns="http://www.w3.org/2000/svg" width="1500" height="680" viewBox="0 0 1500 680" role="img" aria-labelledby="title desc">
+<title id="title">PULSE bounded-repair scalability: runtime and managed allocation</title>
+<desc id="desc">Log-scale grouped bars compare full rebuild and PULSE, bounded to two improvement attempts, averaged across seed medians 42 and 43 for 25, 50, 100 and 200 mission event-impact workloads.</desc>
+<rect width="100%" height="100%" fill="white"/>
+<text x="750" y="32" text-anchor="middle" font-family="Arial" font-size="22" font-weight="bold">PULSE controlled event impact · bounded improvement (limit 2)</text>
+<text x="750" y="55" text-anchor="middle" font-family="Arial" font-size="13" fill="#555">One warmup, three measured repetitions, seeds 42 and 43 · aggregated seed medians · logarithmic axes</text>
+<text x="415.0" y="88" text-anchor="middle" font-family="Arial" font-size="17" font-weight="bold">Median runtime (ms)</text>
+<line x1="90" y1="522.5" x2="740" y2="522.5" stroke="#ddd"/><text x="82" y="526.5" text-anchor="end" font-family="Arial" font-size="11" fill="#444">0.1</text>
+<line x1="90" y1="414.7" x2="740" y2="414.7" stroke="#ddd"/><text x="82" y="418.7" text-anchor="end" font-family="Arial" font-size="11" fill="#444">1</text>
+<line x1="90" y1="306.8" x2="740" y2="306.8" stroke="#ddd"/><text x="82" y="310.8" text-anchor="end" font-family="Arial" font-size="11" fill="#444">10</text>
+<line x1="90" y1="198.9" x2="740" y2="198.9" stroke="#ddd"/><text x="82" y="202.9" text-anchor="end" font-family="Arial" font-size="11" fill="#444">100</text>
+<line x1="90" y1="123.5" x2="740" y2="123.5" stroke="#ddd"/><text x="82" y="127.5" text-anchor="end" font-family="Arial" font-size="11" fill="#444">500</text>
+<line x1="90" y1="115" x2="90" y2="555" stroke="#555"/><line x1="90" y1="555" x2="740" y2="555" stroke="#555"/>
+<rect x="109" y="415.1" width="12" height="139.9" fill="#1f4e79"><title>25 missions, localized, Full rebuild: 0.992 ms</title></rect>
+<rect x="123" y="535.5" width="12" height="19.5" fill="#5b9bd5"><title>25 missions, localized, PULSE: 0.076 ms</title></rect>
+<text x="116" y="578" text-anchor="middle" font-family="Arial" font-size="10" fill="#333">L</text>
+<rect x="155" y="400.8" width="12" height="154.2" fill="#1f4e79"><title>25 missions, moderate, Full rebuild: 1.345 ms</title></rect>
+<rect x="169" y="508.9" width="12" height="46.1" fill="#5b9bd5"><title>25 missions, moderate, PULSE: 0.134 ms</title></rect>
+<text x="162" y="578" text-anchor="middle" font-family="Arial" font-size="10" fill="#333">M</text>
+<rect x="201" y="331.4" width="12" height="223.6" fill="#1f4e79"><title>25 missions, broad, Full rebuild: 5.909 ms</title></rect>
+<rect x="215" y="331.8" width="12" height="223.2" fill="#5b9bd5"><title>25 missions, broad, PULSE: 5.863 ms</title></rect>
+<text x="208" y="578" text-anchor="middle" font-family="Arial" font-size="10" fill="#333">B</text>
+<text x="185" y="600" text-anchor="middle" font-family="Arial" font-size="12" font-weight="bold" fill="#333">25 missions</text>
+<rect x="271" y="350.7" width="12" height="204.3" fill="#1f4e79"><title>50 missions, localized, Full rebuild: 3.917 ms</title></rect>
+<rect x="285" y="505.5" width="12" height="49.5" fill="#5b9bd5"><title>50 missions, localized, PULSE: 0.144 ms</title></rect>
+<text x="278" y="578" text-anchor="middle" font-family="Arial" font-size="10" fill="#333">L</text>
+<rect x="317" y="344.5" width="12" height="210.5" fill="#1f4e79"><title>50 missions, moderate, Full rebuild: 4.470 ms</title></rect>
+<rect x="331" y="470.3" width="12" height="84.7" fill="#5b9bd5"><title>50 missions, moderate, PULSE: 0.305 ms</title></rect>
+<text x="324" y="578" text-anchor="middle" font-family="Arial" font-size="10" fill="#333">M</text>
+<rect x="363" y="287.4" width="12" height="267.6" fill="#1f4e79"><title>50 missions, broad, Full rebuild: 15.145 ms</title></rect>
+<rect x="377" y="286.3" width="12" height="268.7" fill="#5b9bd5"><title>50 missions, broad, PULSE: 15.489 ms</title></rect>
+<text x="370" y="578" text-anchor="middle" font-family="Arial" font-size="10" fill="#333">B</text>
+<text x="347" y="600" text-anchor="middle" font-family="Arial" font-size="12" font-weight="bold" fill="#333">50 missions</text>
+<rect x="433" y="290.3" width="12" height="264.7" fill="#1f4e79"><title>100 missions, localized, Full rebuild: 14.222 ms</title></rect>
+<rect x="447" y="473.6" width="12" height="81.4" fill="#5b9bd5"><title>100 missions, localized, PULSE: 0.284 ms</title></rect>
+<text x="440" y="578" text-anchor="middle" font-family="Arial" font-size="10" fill="#333">L</text>
+<rect x="479" y="278.8" width="12" height="276.2" fill="#1f4e79"><title>100 missions, moderate, Full rebuild: 18.179 ms</title></rect>
+<rect x="493" y="413.2" width="12" height="141.8" fill="#5b9bd5"><title>100 missions, moderate, PULSE: 1.031 ms</title></rect>
+<text x="486" y="578" text-anchor="middle" font-family="Arial" font-size="10" fill="#333">M</text>
+<rect x="525" y="239.5" width="12" height="315.5" fill="#1f4e79"><title>100 missions, broad, Full rebuild: 42.065 ms</title></rect>
+<rect x="539" y="237.9" width="12" height="317.1" fill="#5b9bd5"><title>100 missions, broad, PULSE: 43.564 ms</title></rect>
+<text x="532" y="578" text-anchor="middle" font-family="Arial" font-size="10" fill="#333">B</text>
+<text x="509" y="600" text-anchor="middle" font-family="Arial" font-size="12" font-weight="bold" fill="#333">100 missions</text>
+<rect x="595" y="226.6" width="12" height="328.4" fill="#1f4e79"><title>200 missions, localized, Full rebuild: 55.454 ms</title></rect>
+<rect x="609" y="434.9" width="12" height="120.1" fill="#5b9bd5"><title>200 missions, localized, PULSE: 0.649 ms</title></rect>
+<text x="602" y="578" text-anchor="middle" font-family="Arial" font-size="10" fill="#333">L</text>
+<rect x="641" y="229.7" width="12" height="325.3" fill="#1f4e79"><title>200 missions, moderate, Full rebuild: 51.888 ms</title></rect>
+<rect x="655" y="366.5" width="12" height="188.5" fill="#5b9bd5"><title>200 missions, moderate, PULSE: 2.795 ms</title></rect>
+<text x="648" y="578" text-anchor="middle" font-family="Arial" font-size="10" fill="#333">M</text>
+<rect x="687" y="140.9" width="12" height="414.1" fill="#1f4e79"><title>200 missions, broad, Full rebuild: 345.253 ms</title></rect>
+<rect x="701" y="142.2" width="12" height="412.8" fill="#5b9bd5"><title>200 missions, broad, PULSE: 335.432 ms</title></rect>
+<text x="694" y="578" text-anchor="middle" font-family="Arial" font-size="10" fill="#333">B</text>
+<text x="671" y="600" text-anchor="middle" font-family="Arial" font-size="12" font-weight="bold" fill="#333">200 missions</text>
+<text x="1115.0" y="88" text-anchor="middle" font-family="Arial" font-size="17" font-weight="bold">Median managed allocation (MiB)</text>
+<line x1="790" y1="526.2" x2="1440" y2="526.2" stroke="#ddd"/><text x="782" y="530.2" text-anchor="end" font-family="Arial" font-size="11" fill="#444">0.1</text>
+<line x1="790" y1="430.6" x2="1440" y2="430.6" stroke="#ddd"/><text x="782" y="434.6" text-anchor="end" font-family="Arial" font-size="11" fill="#444">1</text>
+<line x1="790" y1="335.0" x2="1440" y2="335.0" stroke="#ddd"/><text x="782" y="339.0" text-anchor="end" font-family="Arial" font-size="11" fill="#444">10</text>
+<line x1="790" y1="239.4" x2="1440" y2="239.4" stroke="#ddd"/><text x="782" y="243.4" text-anchor="end" font-family="Arial" font-size="11" fill="#444">100</text>
+<line x1="790" y1="143.8" x2="1440" y2="143.8" stroke="#ddd"/><text x="782" y="147.8" text-anchor="end" font-family="Arial" font-size="11" fill="#444">1000</text>
+<line x1="790" y1="115.0" x2="1440" y2="115.0" stroke="#ddd"/><text x="782" y="119.0" text-anchor="end" font-family="Arial" font-size="11" fill="#444">2000</text>
+<line x1="790" y1="115" x2="790" y2="555" stroke="#555"/><line x1="790" y1="555" x2="1440" y2="555" stroke="#555"/>
+<rect x="809" y="414.9" width="12" height="140.1" fill="#1f4e79"><title>25 missions, localized, Full rebuild: 1.458 MiB</title></rect>
+<rect x="823" y="532.6" width="12" height="22.4" fill="#5b9bd5"><title>25 missions, localized, PULSE: 0.086 MiB</title></rect>
+<rect x="855" y="413.1" width="12" height="141.9" fill="#1f4e79"><title>25 missions, moderate, Full rebuild: 1.526 MiB</title></rect>
+<rect x="869" y="511.5" width="12" height="43.5" fill="#5b9bd5"><title>25 missions, moderate, PULSE: 0.142 MiB</title></rect>
+<rect x="901" y="367.3" width="12" height="187.7" fill="#1f4e79"><title>25 missions, broad, Full rebuild: 4.596 MiB</title></rect>
+<rect x="915" y="366.6" width="12" height="188.4" fill="#5b9bd5"><title>25 missions, broad, PULSE: 4.666 MiB</title></rect>
+<rect x="971" y="361.4" width="12" height="193.6" fill="#1f4e79"><title>50 missions, localized, Full rebuild: 5.295 MiB</title></rect>
+<rect x="985" y="506.9" width="12" height="48.1" fill="#5b9bd5"><title>50 missions, localized, PULSE: 0.159 MiB</title></rect>
+<rect x="1017" y="357.6" width="12" height="197.4" fill="#1f4e79"><title>50 missions, moderate, Full rebuild: 5.807 MiB</title></rect>
+<rect x="1031" y="477.2" width="12" height="77.8" fill="#5b9bd5"><title>50 missions, moderate, PULSE: 0.325 MiB</title></rect>
+<rect x="1063" y="290.4" width="12" height="264.6" fill="#1f4e79"><title>50 missions, broad, Full rebuild: 29.259 MiB</title></rect>
+<rect x="1077" y="290.2" width="12" height="264.8" fill="#5b9bd5"><title>50 missions, broad, PULSE: 29.400 MiB</title></rect>
+<rect x="1133" y="305.9" width="12" height="249.1" fill="#1f4e79"><title>100 missions, localized, Full rebuild: 20.171 MiB</title></rect>
+<rect x="1147" y="478.9" width="12" height="76.1" fill="#5b9bd5"><title>100 missions, localized, PULSE: 0.313 MiB</title></rect>
+<rect x="1179" y="300.4" width="12" height="254.6" fill="#1f4e79"><title>100 missions, moderate, Full rebuild: 22.994 MiB</title></rect>
+<rect x="1193" y="432.2" width="12" height="122.8" fill="#5b9bd5"><title>100 missions, moderate, PULSE: 0.963 MiB</title></rect>
+<rect x="1225" y="214.2" width="12" height="340.8" fill="#1f4e79"><title>100 missions, broad, Full rebuild: 183.286 MiB</title></rect>
+<rect x="1239" y="214.2" width="12" height="340.8" fill="#5b9bd5"><title>100 missions, broad, PULSE: 183.548 MiB</title></rect>
+<rect x="1295" y="249.2" width="12" height="305.8" fill="#1f4e79"><title>200 missions, localized, Full rebuild: 78.901 MiB</title></rect>
+<rect x="1309" y="450.5" width="12" height="104.5" fill="#5b9bd5"><title>200 missions, localized, PULSE: 0.620 MiB</title></rect>
+<rect x="1341" y="238.2" width="12" height="316.8" fill="#1f4e79"><title>200 missions, moderate, Full rebuild: 102.787 MiB</title></rect>
+<rect x="1355" y="372.5" width="12" height="182.5" fill="#5b9bd5"><title>200 missions, moderate, PULSE: 4.048 MiB</title></rect>
+<rect x="1387" y="130.2" width="12" height="424.8" fill="#1f4e79"><title>200 missions, broad, Full rebuild: 1387.668 MiB</title></rect>
+<rect x="1401" y="130.2" width="12" height="424.8" fill="#5b9bd5"><title>200 missions, broad, PULSE: 1388.171 MiB</title></rect>
+<rect x="480" y="630" width="15" height="15" fill="#1f4e79"/><text x="502" y="642" font-family="Arial" font-size="12">Full rebuild</text>
+<rect x="630" y="630" width="15" height="15" fill="#5b9bd5"/><text x="652" y="642" font-family="Arial" font-size="12">PULSE</text>
+<text x="750" y="667" text-anchor="middle" font-family="Arial" font-size="11" fill="#555">Event groups: L localized · M moderate · B broad. Managed allocation is not peak memory; plotted positions are workload-specific.</text>
 </svg>

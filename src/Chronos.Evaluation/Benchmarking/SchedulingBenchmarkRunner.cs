@@ -1,16 +1,24 @@
 using System.Diagnostics;
+using System.Runtime.InteropServices;
 using Chronos.Algorithms.Scheduling;
 using Chronos.Evaluation.Datasets;
 
 namespace Chronos.Evaluation.Benchmarking;
 
 public sealed record SchedulingBenchmarkReport(string Tier, int Seed, int Warmups,
-    int Repetitions, int ImprovementAttempts, PlanBenchmark FirstFeasible,
-    PlanBenchmark BoundedImprovement);
+    int Repetitions, int ImprovementAttempts, int RequestedMissions, int SpacecraftCount,
+    bool FirstFeasibleMissionAccountingValid, bool BoundedImprovementMissionAccountingValid,
+    long? ProcessPeakWorkingSetBytes, string Runtime, string OperatingSystem, string ProcessArchitecture,
+    string MemoryMeasurement,
+    PlanBenchmark FirstFeasible, PlanBenchmark BoundedImprovement);
 
 /// <summary>Repeated baseline/local-order-search comparison, intended for small and medium tiers.</summary>
 public static class SchedulingBenchmarkRunner
 {
+    public const int MaximumMissions = 500;
+    public const int MaximumRepetitions = 10;
+    public const int MaximumWarmups = 2;
+    public const int MaximumImprovementAttempts = 16;
     private sealed record Sample(double Milliseconds, long AllocatedBytes, MissionScheduleResult Plan);
 
     public static SchedulingBenchmarkReport Run(GeneratedGalaxyDataset dataset, int repetitions = 5,
@@ -18,8 +26,16 @@ public static class SchedulingBenchmarkRunner
     {
         ArgumentNullException.ThrowIfNull(dataset);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(repetitions);
+        if (repetitions > MaximumRepetitions)
+            throw new ArgumentOutOfRangeException(nameof(repetitions), $"Repetitions are capped at {MaximumRepetitions}.");
         ArgumentOutOfRangeException.ThrowIfNegative(warmups);
+        if (warmups > MaximumWarmups)
+            throw new ArgumentOutOfRangeException(nameof(warmups), $"Warmups are capped at {MaximumWarmups}.");
         ArgumentOutOfRangeException.ThrowIfNegative(improvementAttempts);
+        if (improvementAttempts > MaximumImprovementAttempts)
+            throw new ArgumentOutOfRangeException(nameof(improvementAttempts), $"Improvement attempts are capped at {MaximumImprovementAttempts}.");
+        if (dataset.Missions.Count > MaximumMissions)
+            throw new ArgumentOutOfRangeException(nameof(dataset), $"Scheduling workload is capped at {MaximumMissions} missions.");
         var options = new MissionSchedulingOptions(maxImprovementAttempts: improvementAttempts);
         MissionScheduleResult Baseline() => MissionScheduler.ScheduleFirstFeasible(dataset.Graph,
             dataset.Spacecraft, dataset.Missions, options);
@@ -28,7 +44,24 @@ public static class SchedulingBenchmarkRunner
         for (var i = 0; i < warmups; i++) { _ = Baseline(); _ = Improved(); }
         var baseline = Measure(Baseline, repetitions);
         var improved = Measure(Improved, repetitions);
+        var baselineValid = baseline.All(sample => ValidateAccounting(dataset.Missions, sample.Plan));
+        var improvedValid = improved.All(sample => ValidateAccounting(dataset.Missions, sample.Plan));
+        long? processPeak = null;
+        try
+        {
+            using var process = Process.GetCurrentProcess();
+            process.Refresh();
+            if (process.PeakWorkingSet64 > 0) processPeak = process.PeakWorkingSet64;
+        }
+        catch (Exception exception) when (exception is InvalidOperationException or System.ComponentModel.Win32Exception or NotSupportedException)
+        { }
         return new(dataset.Tier.Name, dataset.Seed, warmups, repetitions, improvementAttempts,
+            dataset.Missions.Count, dataset.Spacecraft.Count, baselineValid, improvedValid,
+            processPeak, RuntimeInformation.FrameworkDescription, RuntimeInformation.OSDescription,
+            RuntimeInformation.ProcessArchitecture.ToString(),
+            "Managed allocation is measured per calling thread for each run. Process.PeakWorkingSet64 " +
+            "is process-wide (including startup, dataset generation and both algorithms), not per-algorithm. " +
+            "Null means the OS did not provide a usable value.",
             Summarize("First-feasible", baseline), Summarize("Bounded improvement", improved));
     }
 
@@ -54,5 +87,16 @@ public static class SchedulingBenchmarkRunner
         return new(name, median.Milliseconds, ordered[0].Milliseconds, ordered[^1].Milliseconds,
             allocation, median.Plan.TotalMissionUtility, median.Plan.Assignments.Count,
             median.Plan.TotalRouteScore);
+    }
+
+    private static bool ValidateAccounting(IReadOnlyList<Chronos.Core.Domain.Mission> requested,
+        MissionScheduleResult result)
+    {
+        var assigned = result.Assignments.Select(item => item.Mission.Id).ToArray();
+        var unscheduled = result.Unscheduled.Select(item => item.Mission.Id).ToArray();
+        return assigned.Distinct().Count() == assigned.Length &&
+               unscheduled.Distinct().Count() == unscheduled.Length &&
+               !assigned.Intersect(unscheduled).Any() &&
+               assigned.Concat(unscheduled).Order().SequenceEqual(requested.Select(item => item.Id).Order());
     }
 }

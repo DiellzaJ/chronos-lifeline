@@ -1,0 +1,120 @@
+{
+  "seed": 43,
+  "repetitions": 3,
+  "warmups": 1,
+  "spacecraftCount": 100,
+  "locationCount": 202,
+  "routeCount": 182,
+  "processPeakWorkingSetBytes": null,
+  "runtime": ".NET 10.0.12",
+  "operatingSystem": "macOS 26.6.2",
+  "processArchitecture": "Arm64",
+  "memoryMeasurement": "Per-thread managed allocations are measured by the existing comparison API. PeakWorkingSetBytes uses Process.PeakWorkingSet64 for this benchmark process; it is process-wide, not attributable to an individual algorithm. Null means the OS returned no usable value. An external /usr/bin/time -l attempt on macOS produced no maximum-RSS field because sysctl kern.clockrate returned Operation not permitted. Timeout checks occur between synchronous complete comparisons; the configured timeout is soft, and no built-in hard termination is provided.",
+  "cases": [
+    {
+      "name": "localized",
+      "requestedMissions": 100,
+      "assignedBeforeEvent": 100,
+      "directlyAffectedMissions": 1,
+      "dependencyClosureSize": 1,
+      "localizedRepairCount": 3,
+      "globalFallbackCount": 0,
+      "preservedAssignments": 99,
+      "repairedAssignments": 1,
+      "fullImproved": {
+        "name": "Full improved",
+        "medianMilliseconds": 5.8677,
+        "minimumMilliseconds": 5.6948,
+        "maximumMilliseconds": 5.9349,
+        "medianAllocatedBytes": 9176320,
+        "utility": 1350,
+        "assignedMissions": 100,
+        "routeScore": 4.2916666666666625
+      },
+      "pulse": {
+        "name": "PULSE localized",
+        "medianMilliseconds": 0.2582,
+        "minimumMilliseconds": 0.2429,
+        "maximumMilliseconds": 0.2865,
+        "medianAllocatedBytes": 327856,
+        "utility": 1350,
+        "assignedMissions": 100,
+        "routeScore": 4.2916666666666625
+      },
+      "initialPlanValid": true,
+      "postEventPlansValid": true,
+      "timedOut": false,
+      "limitation": null
+    },
+    {
+      "name": "moderate",
+      "requestedMissions": 100,
+      "assignedBeforeEvent": 100,
+      "directlyAffectedMissions": 10,
+      "dependencyClosureSize": 10,
+      "localizedRepairCount": 3,
+      "globalFallbackCount": 0,
+      "preservedAssignments": 90,
+      "repairedAssignments": 10,
+      "fullImproved": {
+        "name": "Full improved",
+        "medianMilliseconds": 8.0981,
+        "minimumMilliseconds": 7.9195,
+        "maximumMilliseconds": 8.4126,
+        "medianAllocatedBytes": 10657008,
+        "utility": 1350,
+        "assignedMissions": 100,
+        "routeScore": 5.41666666666667
+      },
+      "pulse": {
+        "name": "PULSE localized",
+        "medianMilliseconds": 0.6037,
+        "minimumMilliseconds": 0.6007,
+        "maximumMilliseconds": 1.0454,
+        "medianAllocatedBytes": 650080,
+        "utility": 1350,
+        "assignedMissions": 100,
+        "routeScore": 5.41666666666667
+      },
+      "initialPlanValid": true,
+      "postEventPlansValid": true,
+      "timedOut": false,
+      "limitation": null
+    },
+    {
+      "name": "broad",
+      "requestedMissions": 100,
+      "assignedBeforeEvent": 100,
+      "directlyAffectedMissions": 80,
+      "dependencyClosureSize": 80,
+      "localizedRepairCount": 0,
+      "globalFallbackCount": 3,
+      "preservedAssignments": 20,
+      "repairedAssignments": 80,
+      "fullImproved": {
+        "name": "Full improved",
+        "medianMilliseconds": 16.3984,
+        "minimumMilliseconds": 16.276,
+        "maximumMilliseconds": 17.6191,
+        "medianAllocatedBytes": 82350768,
+        "utility": 1350,
+        "assignedMissions": 100,
+        "routeScore": 14.166666666666641
+      },
+      "pulse": {
+        "name": "PULSE global fallback",
+        "medianMilliseconds": 17.6831,
+        "minimumMilliseconds": 17.6397,
+        "maximumMilliseconds": 17.8629,
+        "medianAllocatedBytes": 82631064,
+        "utility": 1350,
+        "assignedMissions": 100,
+        "routeScore": 14.166666666666641
+      },
+      "initialPlanValid": true,
+      "postEventPlansValid": true,
+      "timedOut": false,
+      "limitation": "PULSE fallback: AffectedSetTooLarge"
+    }
+  ]
+}

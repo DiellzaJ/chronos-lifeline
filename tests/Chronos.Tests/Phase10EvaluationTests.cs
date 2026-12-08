@@ -93,6 +93,23 @@ public sealed class Phase10EvaluationTests
         Assert.True(report.BoundedImprovement.MedianAllocatedBytes > 0);
         Assert.InRange(report.FirstFeasible.AssignedMissions, 0, 50);
         Assert.InRange(report.BoundedImprovement.AssignedMissions, 0, 50);
+        Assert.Equal(50, report.RequestedMissions);
+        Assert.Equal(10, report.SpacecraftCount);
+        Assert.True(report.FirstFeasibleMissionAccountingValid);
+        Assert.True(report.BoundedImprovementMissionAccountingValid);
+        Assert.False(string.IsNullOrWhiteSpace(report.Runtime));
+        Assert.False(string.IsNullOrWhiteSpace(report.ProcessArchitecture));
+    }
+
+    [Fact]
+    public void SchedulerBenchmarkRejectsMissionCountsAboveSafeMediumTierCap()
+    {
+        var dataset = GalaxyDatasetGenerator.Generate(DatasetTier.Small, 42);
+        var oversized = new GeneratedGalaxyDataset(dataset.Tier, dataset.Seed, dataset.Graph,
+            dataset.Spacecraft, Enumerable.Repeat(dataset.Missions[0],
+                SchedulingBenchmarkRunner.MaximumMissions + 1).ToArray(), dataset.Shape);
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => SchedulingBenchmarkRunner.Run(oversized));
     }
 
     [Fact]

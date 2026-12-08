@@ -1,16 +1,26 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="900" height="500" viewBox="0 0 900 500" role="img" aria-labelledby="title desc">
   <title id="title">Routing median runtime by generated graph tier</title>
-  <desc id="desc">Archived Phase 10 results. A* and Dijkstra runtimes on a log scale for 100, 1000, 10000, and 100000 vertices.</desc>
-  <rect width="900" height="500" fill="#fff"/><text x="450" y="32" text-anchor="middle" font-family="Arial" font-size="21" font-weight="bold">Routing runtime by graph size</text>
-  <text x="450" y="55" text-anchor="middle" font-family="Arial" font-size="12" fill="#555">Archived Phase 10 geometric DAG benchmark · median ms · logarithmic axes</text>
-  <g stroke="#ddd" stroke-width="1" font-family="Arial" font-size="12" fill="#444">
-    <line x1="90" y1="405" x2="820" y2="405"/><line x1="90" y1="318" x2="820" y2="318"/><line x1="90" y1="231" x2="820" y2="231"/><line x1="90" y1="144" x2="820" y2="144"/><line x1="90" y1="57" x2="820" y2="57"/>
-    <text x="78" y="409" text-anchor="end">0.1</text><text x="78" y="322" text-anchor="end">1</text><text x="78" y="235" text-anchor="end">10</text><text x="78" y="148" text-anchor="end">100</text><text x="78" y="61" text-anchor="end">1000</text>
-    <text x="150" y="430" text-anchor="middle">100</text><text x="365" y="430" text-anchor="middle">1,000</text><text x="580" y="430" text-anchor="middle">10,000</text><text x="795" y="430" text-anchor="middle">100,000</text>
+  <desc id="desc">Archived Phase 10 results on logarithmic axes. Dijkstra and A-star medians for 100 through 100000 locations.</desc>
+  <rect width="900" height="500" fill="#fff"/>
+  <text x="450" y="30" text-anchor="middle" font-family="Arial,sans-serif" font-size="21" font-weight="bold">Routing runtime by graph size</text>
+  <text x="450" y="52" text-anchor="middle" font-family="Arial,sans-serif" font-size="12" fill="#555">Archived Phase 10 geometric DAG benchmark · median milliseconds · both axes logarithmic</text>
+  <g stroke="#ddd" stroke-width="1" font-family="Arial,sans-serif" font-size="12" fill="#444">
+    <line x1="90" y1="405" x2="820" y2="405"/><line x1="90" y1="337" x2="820" y2="337"/><line x1="90" y1="269" x2="820" y2="269"/><line x1="90" y1="201" x2="820" y2="201"/><line x1="90" y1="133" x2="820" y2="133"/><line x1="90" y1="65" x2="820" y2="65"/>
+    <line x1="150" y1="65" x2="150" y2="405"/><line x1="365" y1="65" x2="365" y2="405"/><line x1="580" y1="65" x2="580" y2="405"/><line x1="795" y1="65" x2="795" y2="405"/>
+    <text x="78" y="409" text-anchor="end">0.01</text><text x="78" y="341" text-anchor="end">0.1</text><text x="78" y="273" text-anchor="end">1</text><text x="78" y="205" text-anchor="end">10</text><text x="78" y="137" text-anchor="end">100</text><text x="78" y="69" text-anchor="end">1,000</text>
+    <text x="150" y="427" text-anchor="middle">100</text><text x="365" y="427" text-anchor="middle">1,000</text><text x="580" y="427" text-anchor="middle">10,000</text><text x="795" y="427" text-anchor="middle">100,000</text>
   </g>
-  <text x="455" y="458" text-anchor="middle" font-family="Arial" font-size="13">Locations (log scale)</text><text x="22" y="230" transform="rotate(-90 22 230)" text-anchor="middle" font-family="Arial" font-size="13">Median runtime, ms (log scale)</text>
-  <polyline points="150,397 365,281 580,144 795,86" fill="none" stroke="#355c9a" stroke-width="3"/><polyline points="150,410 365,292 580,174 795,151" fill="none" stroke="#d26a37" stroke-width="3"/>
-  <g fill="#355c9a"><circle cx="150" cy="397" r="5"/><circle cx="365" cy="281" r="5"/><circle cx="580" cy="144" r="5"/><circle cx="795" cy="86" r="5"/></g><g fill="#d26a37"><circle cx="150" cy="410" r="5"/><circle cx="365" cy="292" r="5"/><circle cx="580" cy="174" r="5"/><circle cx="795" cy="151" r="5"/></g>
-  <g font-family="Arial" font-size="12"><text x="150" y="383" text-anchor="middle" fill="#355c9a">0.142</text><text x="365" y="267" text-anchor="middle" fill="#355c9a">2.539</text><text x="580" y="130" text-anchor="middle" fill="#355c9a">38.522</text><text x="795" y="72" text-anchor="middle" fill="#355c9a">209.343</text><text x="150" y="448" text-anchor="middle" fill="#d26a37">0.097</text><text x="365" y="308" text-anchor="middle" fill="#d26a37">1.435</text><text x="580" y="190" text-anchor="middle" fill="#d26a37">6.412</text><text x="795" y="167" text-anchor="middle" fill="#d26a37">20.333</text></g>
-  <rect x="330" y="468" width="12" height="12" fill="#355c9a"/><text x="348" y="479" font-family="Arial" font-size="12">Dijkstra</text><rect x="435" y="468" width="12" height="12" fill="#d26a37"/><text x="453" y="479" font-family="Arial" font-size="12">A*</text>
+  <text x="455" y="454" text-anchor="middle" font-family="Arial,sans-serif" font-size="13">Locations (count, log scale)</text>
+  <text x="22" y="235" transform="rotate(-90 22 235)" text-anchor="middle" font-family="Arial,sans-serif" font-size="13">Median runtime (ms, log scale)</text>
+  <polyline points="150,326.644 365,241.483 580,161.172 795,111.182" fill="none" stroke="#355c9a" stroke-width="3"/>
+  <polyline points="150,337.900 365,258.334 580,214.124 795,180.042" fill="none" stroke="#d26a37" stroke-width="3"/>
+  <g fill="#355c9a"><circle cx="150" cy="326.644" r="5"/><circle cx="365" cy="241.483" r="5"/><circle cx="580" cy="161.172" r="5"/><circle cx="795" cy="111.182" r="5"/></g>
+  <g fill="#d26a37"><circle cx="150" cy="337.900" r="5"/><circle cx="365" cy="258.334" r="5"/><circle cx="580" cy="214.124" r="5"/><circle cx="795" cy="180.042" r="5"/></g>
+  <g font-family="Arial,sans-serif" font-size="11">
+    <text x="137" y="318" text-anchor="end" fill="#355c9a">0.142</text><text x="163" y="352" text-anchor="start" fill="#d26a37">0.097</text>
+    <text x="352" y="233" text-anchor="end" fill="#355c9a">2.539</text><text x="378" y="272" text-anchor="start" fill="#d26a37">1.435</text>
+    <text x="567" y="153" text-anchor="end" fill="#355c9a">38.522</text><text x="593" y="228" text-anchor="start" fill="#d26a37">6.412</text>
+    <text x="782" y="103" text-anchor="end" fill="#355c9a">209.343</text><text x="808" y="194" text-anchor="start" fill="#d26a37">20.333</text>
+  </g>
+  <g font-family="Arial,sans-serif" font-size="12"><rect x="355" y="472" width="12" height="12" fill="#355c9a"/><text x="373" y="483">Dijkstra</text><rect x="455" y="472" width="12" height="12" fill="#d26a37"/><text x="473" y="483">A*</text></g>
 </svg>

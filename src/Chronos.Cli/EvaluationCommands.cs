@@ -134,18 +134,96 @@ internal static class EvaluationCommands
         return 0;
     }
 
+    public static async Task<int> PulseScalabilityBenchmark(string[] args)
+    {
+        var jsonIndex = Array.IndexOf(args, "--json");
+        var values = args.Skip(1).Take(jsonIndex >= 0 ? jsonIndex - 1 : args.Length - 1).ToArray();
+        if (jsonIndex >= 0 && (jsonIndex != args.Length - 2 || string.IsNullOrWhiteSpace(args[^1])) ||
+            values.Length > 4 || values.Length > 0 && !int.TryParse(values[0], NumberStyles.None, CultureInfo.InvariantCulture, out _) ||
+            values.Length > 1 && !int.TryParse(values[1], NumberStyles.None, CultureInfo.InvariantCulture, out _) ||
+            values.Length > 2 && !int.TryParse(values[2], NumberStyles.Integer, CultureInfo.InvariantCulture, out _)) return Usage();
+        if (values.Length > 3 && (!int.TryParse(values[3], NumberStyles.None,
+                CultureInfo.InvariantCulture, out var parsedSeconds) || parsedSeconds <= 0)) return Usage();
+        try
+        {
+            var missionCount = values.Length > 0 ? int.Parse(values[0], CultureInfo.InvariantCulture) : 100;
+            var repetitions = values.Length > 1 ? int.Parse(values[1], CultureInfo.InvariantCulture) : 3;
+            var seed = values.Length > 2 ? int.Parse(values[2], CultureInfo.InvariantCulture) : 42;
+            var timeout = values.Length > 3
+                ? TimeSpan.FromSeconds(int.Parse(values[3], CultureInfo.InvariantCulture)) : TimeSpan.FromMinutes(2);
+            using var cancellation = new CancellationTokenSource();
+            void Cancel(object? sender, ConsoleCancelEventArgs eventArgs)
+            {
+                eventArgs.Cancel = true;
+                cancellation.Cancel();
+            }
+            Console.CancelKeyPress += Cancel;
+            try
+            {
+                var report = PulseScalabilityBenchmarkRunner.Run(missionCount, seed, repetitions,
+                    warmups: 1, caseTimeout: timeout, cancellationToken: cancellation.Token);
+                var json = JsonSerializer.Serialize(report, RouteDatasetJson.SerializerOptions);
+                if (jsonIndex >= 0)
+                    await File.WriteAllTextAsync(args[^1], json + Environment.NewLine, cancellation.Token);
+                Console.WriteLine(json);
+                return report.Cases.Any(item => item.TimedOut) ? 2 : 0;
+            }
+            finally { Console.CancelKeyPress -= Cancel; }
+        }
+        catch (OperationCanceledException)
+        {
+            Console.Error.WriteLine("PULSE scalability benchmark cancelled between cases or complete comparisons.");
+            return 130;
+        }
+        catch (Exception exception) when (exception is ArgumentException or InvalidOperationException or
+            IOException or UnauthorizedAccessException or OverflowException)
+        {
+            Console.Error.WriteLine(exception.Message);
+            return 1;
+        }
+    }
+
     public static int ScheduleBenchmark(string[] args)
     {
         if (args.Length is < 1 or > 5) return Usage();
         try
         {
             var tier = DatasetTier.Parse(args.Length > 1 ? args[1] : "small");
+            if (tier.MissionCount > SchedulingBenchmarkRunner.MaximumMissions)
+                throw new ArgumentOutOfRangeException(nameof(args),
+                    $"Scheduling benchmark CLI is capped at {SchedulingBenchmarkRunner.MaximumMissions} missions after the Medium-tier case exceeded the 60-second safety window.");
             var repetitions = args.Length > 2 ? int.Parse(args[2], NumberStyles.None, CultureInfo.InvariantCulture) : 5;
             var seed = args.Length > 3 ? int.Parse(args[3], NumberStyles.Integer, CultureInfo.InvariantCulture) : 42;
             var improvementAttempts = args.Length > 4 ? int.Parse(args[4], NumberStyles.None, CultureInfo.InvariantCulture) : 4;
             if (repetitions <= 0 || improvementAttempts < 0) return Usage();
             var generated = GalaxyDatasetGenerator.Generate(tier, seed);
             var report = SchedulingBenchmarkRunner.Run(generated, repetitions, improvementAttempts: improvementAttempts);
+            Console.WriteLine(JsonSerializer.Serialize(report, RouteDatasetJson.SerializerOptions));
+            return 0;
+        }
+        catch (Exception exception) when (exception is ArgumentException or FormatException or OverflowException)
+        {
+            Console.Error.WriteLine(exception.Message);
+            return 1;
+        }
+    }
+
+    public static int ScheduleScalabilityBenchmark(string[] args)
+    {
+        if (args.Length is < 2 or > 5) return Usage();
+        try
+        {
+            var missionCount = int.Parse(args[1], NumberStyles.None, CultureInfo.InvariantCulture);
+            if (missionCount is not (50 or 100 or 200))
+                throw new ArgumentOutOfRangeException(nameof(args), "Controlled scheduling mission counts are 50, 100, or 200.");
+            var repetitions = args.Length > 2 ? int.Parse(args[2], NumberStyles.None, CultureInfo.InvariantCulture) : 3;
+            var seed = args.Length > 3 ? int.Parse(args[3], NumberStyles.Integer, CultureInfo.InvariantCulture) : 42;
+            var improvementAttempts = args.Length > 4 ? int.Parse(args[4], NumberStyles.None, CultureInfo.InvariantCulture) : 4;
+            if (repetitions <= 0 || improvementAttempts < 0) return Usage();
+            var tier = new DatasetTier($"controlled-{missionCount}", 100, 500, missionCount);
+            var generated = GalaxyDatasetGenerator.Generate(tier, seed);
+            var report = SchedulingBenchmarkRunner.Run(generated, repetitions,
+                warmups: 1, improvementAttempts);
             Console.WriteLine(JsonSerializer.Serialize(report, RouteDatasetJson.SerializerOptions));
             return 0;
         }
@@ -259,7 +337,9 @@ internal static class EvaluationCommands
         Console.Error.WriteLine("       Chronos.Cli route-json <input.json> [dijkstra|astar]");
         Console.Error.WriteLine("       Chronos.Cli select <tier> [urgency-hours] [uncertainty-0..1] [work-budget]");
         Console.Error.WriteLine("       Chronos.Cli pulse-benchmark [repetitions]");
+        Console.Error.WriteLine("       Chronos.Cli pulse-scalability-benchmark [missions] [repetitions] [seed] [soft-case-timeout-seconds] [--json path]");
         Console.Error.WriteLine("       Chronos.Cli schedule-benchmark [tier] [repetitions] [seed] [improvement-attempts]");
+        Console.Error.WriteLine("       Chronos.Cli schedule-scalability-benchmark [missions:50|100|200] [repetitions] [seed] [improvement-attempts]");
         Console.Error.WriteLine("       Chronos.Cli integrated-benchmark [seed-count] [repetitions]");
         Console.Error.WriteLine("       Chronos.Cli pruning-benchmark [tier] [repetitions] [seed]");
         return 1;

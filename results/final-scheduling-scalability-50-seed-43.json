@@ -1,0 +1,43 @@
+{
+  "tier": "controlled-50",
+  "seed": 43,
+  "warmups": 1,
+  "repetitions": 3,
+  "improvementAttempts": 4,
+  "locationCount": 100,
+  "routeCount": 500,
+  "requestedMissions": 50,
+  "spacecraftCount": 10,
+  "firstFeasiblePlanValid": true,
+  "boundedImprovementPlanValid": true,
+  "firstFeasibleValidationFailure": null,
+  "boundedImprovementValidationFailure": null,
+  "boundedImprovementAttemptsObserved": 4,
+  "boundedImprovementAcceptedMovesObserved": 0,
+  "processPeakWorkingSetBytes": null,
+  "runtime": ".NET 10.0.12",
+  "operatingSystem": "macOS 26.6.2",
+  "processArchitecture": "Arm64",
+  "memoryMeasurement": "Managed allocation is measured per calling thread for each run. Process.PeakWorkingSet64 is process-wide (including startup, dataset generation and both algorithms), not per-algorithm. Null means the OS did not provide a usable value.",
+  "firstFeasible": {
+    "name": "First-feasible",
+    "medianMilliseconds": 28.2836,
+    "minimumMilliseconds": 27.9195,
+    "maximumMilliseconds": 28.3667,
+    "medianAllocatedBytes": 8783816,
+    "utility": 5158,
+    "assignedMissions": 12,
+    "routeScore": 31.878685640387364
+  },
+  "boundedImprovement": {
+    "name": "Bounded improvement",
+    "medianMilliseconds": 99.3847,
+    "minimumMilliseconds": 90.6423,
+    "maximumMilliseconds": 259.5895,
+    "medianAllocatedBytes": 70780808,
+    "utility": 5374,
+    "assignedMissions": 12,
+    "routeScore": 31.327444243761356
+  },
+  "supervisorWallSeconds": 0.9
+}

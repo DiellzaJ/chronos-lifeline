@@ -1,0 +1,17 @@
+{
+  "tier": "medium",
+  "seed": 42,
+  "locations": 1000,
+  "routes": 10000,
+  "requestedMissions": 500,
+  "warmups": 1,
+  "requestedRepetitions": 3,
+  "improvementAttempts": 4,
+  "status": "incomplete",
+  "elapsedBeforeCancellationSeconds": 60,
+  "cancellation": "Manual Ctrl+C after 60 seconds; no complete JSON benchmark result was emitted.",
+  "runtime": ".NET 10.0.12",
+  "operatingSystem": "macOS 26.6.2",
+  "measurements": null,
+  "limitation": "The Medium generated scheduling benchmark did not complete within the 60-second local safety window. No runtime, allocation, assignment, utility, or route-score measurement is claimed."
+}

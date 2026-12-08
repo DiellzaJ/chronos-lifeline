@@ -296,11 +296,16 @@ SCHEDULE(missions, ships, mode):
   return assignments and unscheduled reasons
 
 INFRASTRUCTURE(options, budgetUnits):
-  dp[0] = 0; all other states unreachable
+  initialize bestBenefit[b] = 0 and bestPath[b] = null for every b in [0, budgetUnits]
+  # Each state is the best benefit achievable using at most b budget units.
   for option i:
-    for budget b descending:
-      dp[b] = max(dp[b], dp[b-cost(i)] + benefit(i))
-  backtrack best value within budget; return recommendations
+    for capacity b descending from budgetUnits to cost(i):
+      candidate = bestBenefit[b-cost(i)] + benefit(i)
+      if candidate > bestBenefit[b]:
+        bestBenefit[b] = candidate
+        bestPath[b] = PathNode(bestPath[b-cost(i)], i)
+  follow Previous from bestPath[budgetUnits] to recover selected options
+  return recommendations
 ```
 
 The DP is exact for the discretized additive values and 0/1 selection model, not for unmodeled interactions among projects.

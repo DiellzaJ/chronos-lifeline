@@ -116,11 +116,13 @@ The model uses simulation hours, nonnegative resource and fuel units, nonnegativ
 
 The graph supports locations, routes, spacecraft, missions, inventories, infrastructure proposals, and typed events. The chronological simulation currently models deterministic travel and does not sample failures from reliability. Scenario input validation is implemented in the domain and JSON loading paths.
 
+Joint fleet assignment, route choice and mission ordering create a combinatorial scheduling problem (vehicle-routing and job-shop variants are NP-hard in general). The implementation decomposes the task into bounded constrained route searches and deterministic greedy/local order search rather than attempting exhaustive joint optimization. Infrastructure selection is a 0/1 knapsack model, also NP-hard in general; its budget-indexed DP is pseudopolynomial in the discretized budget `U`, so explicit state and transition limits are part of the algorithm design.
+
 ### 2. Objective functions and calculations
 
-#### Scalar route objective
+#### Single-metric and weighted route objectives
 
-For a path `p`, the scalar route score is a weighted sum of normalized additive metrics:
+Dijkstra and A* each minimize one selected nonnegative additive metric: distance, travel time, or fuel consumption. The constrained alternative search also computes a weighted route score across additive metrics. For a path `p`, that score is:
 
 ```text
 score(p) = wD * distance(p)/sD
@@ -129,7 +131,7 @@ score(p) = wD * distance(p)/sD
          + wR * riskExposure(p)/sR
 ```
 
-Weights and scales come from the request. Dijkstra and A* require nonnegative edge contributions for the selected objective. The route implementations are [`DijkstraRouter.cs`](src/Chronos.Algorithms/Routing/DijkstraRouter.cs) and [`AStarRouter.cs`](src/Chronos.Algorithms/Routing/AStarRouter.cs).
+Weights and scales are supplied by the `RouteObjective`; the default mission-scheduling objective uses `(wD,wT,wF,wR)=(0,1,0.25,0.25)` and `(sD,sT,sF,sR)=(1,24,100,1)`. Reliability is handled as a hard feasibility threshold in constrained search rather than as an additive score term. The scalar routing implementations are [`DijkstraRouter.cs`](src/Chronos.Algorithms/Routing/DijkstraRouter.cs) and [`AStarRouter.cs`](src/Chronos.Algorithms/Routing/AStarRouter.cs), while [`ConstrainedRouter.cs`](src/Chronos.Algorithms/Routing/ConstrainedRouter.cs) performs bounded multi-label search using the weighted score and feasibility dimensions.
 
 #### Constrained route alternatives
 
@@ -155,24 +157,67 @@ If `netRate < 0`, estimated stockout time is `S / -netRate`. If the inventory is
 
 For a single resource, the allocator builds a flow network from available supply, demand, and directed transport capacity. Quantities use integer quanta: supply, demand, and route capacity are rounded down conservatively; route costs are converted to integer cost ticks. Residual reverse edges allow earlier flow choices to be revised. Shortage arcs carry a penalty so the network can represent unmet demand. The successive-shortest-augmenting-path implementation uses reduced costs and node potentials; flow conservation is checked. This computes an allocation proposal, not physical transfers. It does not mutate inventories or enforce fleet availability; later mission scheduling applies those constraints. See [`ResourceAllocator.cs`](src/Chronos.Algorithms/Allocation/ResourceAllocator.cs) and [`MinCostFlowSolver.cs`](src/Chronos.Algorithms/Flow/MinCostFlowSolver.cs).
 
+For one resource, let `f_e` be integer-quantum flow on an eligible directed route `e`, `x_v` be supply exported from location `v`, `r_v` be the quantity received, and `z_v` be modeled shortage. Let `S_v` be available surplus, `D_v` requested quantity, `C_e` route capacity, `R_v` receipt capacity after storage limits, `c_e` the integer transport cost, and `π_v` the shortage penalty. The reduced network represents:
+
+```text
+minimize    Σ_e c_e f_e + Σ_v π_v z_v
+subject to  0 ≤ f_e ≤ C_e; 0 ≤ x_v ≤ S_v
+            0 ≤ r_v ≤ R_v; 0 ≤ z_v ≤ D_v
+            x_v + Σ_(e into v) f_e = r_v + Σ_(e out of v) f_e
+            r_v + z_v = D_v
+            f_e, x_v, r_v, z_v are integer quanta
+```
+
+In the implementation, `c_e` is the conservatively rounded per-quantum sum of distance ticks and configured risk-exposure ticks; routes with zero reliability are excluded, while positive reliability is not separately priced. Shortage penalties are also rounded to cost ticks. Thus the implemented objective includes transportation, configured route risk exposure, and shortage penalties, but no separate waste term from the assignment’s illustrative objective. The equations describe the compact single-resource flow model. Its solution is advisory: scheduling must still find spacecraft and a feasible mission plan, and only the later simulation physically deducts and delivers cargo.
+
 #### Mission scheduling
 
 The scheduler orders jobs deterministically by priority, deadline, importance, then ID. For each mission it checks inventory reservations, destination storage, ship capability, cargo and route capacities, fuel, reliability, deadline, and the ship's timeline. It considers bounded constrained-route alternatives and chooses by configured route score, arrival, and ship ID. The improved mode tries a bounded set of mission-order relocations and keeps a candidate when total utility improves, then assignment count, then deterministic tie-break criteria. Utility is `(priority + 1) * importance`. This is a heuristic with bounded local search, not a global optimizer. See [`MissionScheduler.cs`](src/Chronos.Algorithms/Scheduling/MissionScheduler.cs).
+
+A broader scheduling model can be written with `y_ms ∈ {0,1}` indicating that ship `s` is assigned to mission `m`. A complete integer formulation would include route/path and departure-time variables as well as:
+
+```text
+Σ_s y_ms ≤ 1                                        for every mission m
+cargo_m * y_ms ≤ cargoCapacity_s                   for every pair (m,s)
+start_ms ≥ availableAt_s                            whenever y_ms = 1
+requiredCapabilities_m ⊆ capabilities_s             whenever y_ms = 1
+arrival_ms ≤ deadline_m                             whenever y_ms = 1
+fuel(positioning_ms) + fuel(delivery_ms) ≤ currentFuel_s whenever y_ms = 1
+Σ_(m from v, type q) cargo_m * Σ_s y_ms ≤ stock_(v,q)
+Σ_(m to v, type q) cargo_m * Σ_s y_ms ≤ freeStorage_(v,q)
+ship assignments have non-overlapping time and location-consistent legs
+y_ms = 1 implies path_ms uses directed, available routes; cargo_m ≤ capacity_e for every used route e
+y_ms = 1 implies shipReliability_s * Π_(e in positioning_ms ∪ delivery_ms) routeReliability_e ≥ minimumReliability_m
+```
+
+The implementation does not solve this mixed-integer model. It greedily chooses at most one assignment while visiting each mission in a candidate order, updates each ship’s location, availability time and remaining fuel, and reserves source stock and destination storage for the current schedule. The constrained route search enforces directed connectivity, current route availability, per-route cargo capacity, fuel, deadline and minimum path reliability. Missions are not duplicated within a constructed schedule. Multiple ships are not jointly reserved against a shared route’s aggregate traffic capacity over overlapping time intervals; the route capacity check is per mission. Therefore the returned assignments are checked feasible under the implemented model, while completeness and optimality are not guaranteed.
 
 #### Infrastructure selection
 
 Infrastructure value is an additive policy score: projected resource production benefit over the post-construction horizon plus weighted population, technology and strategic-value terms. A 0/1 dynamic program selects projects under a discretized budget. Costs are rounded up to cost quanta and the budget is rounded down, so the discretization does not exceed the stated budget. The result is a recommendation; the simulation does not construct the selected projects. A greedy benefit/cost baseline is also available. See [`InfrastructurePlanner.cs`](src/Chronos.Algorithms/Infrastructure/InfrastructurePlanner.cs).
 
-#### Simulation score
-
-The implemented score is a normalized quality index, not the illustrative assignment expression `αQ − βT − γM − δR`. Its default configurable weights are 0.30 survival, 0.30 resource security, 0.30 mission completion, and 0.10 completed-mission reliability:
+For `n` eligible projects, let `x_i ∈ {0,1}` indicate selection, `b_i` be the modeled benefit, `c_i` the actual construction cost, `q` the budget quantum, and `B` the available budget. The implemented discretized 0/1 model is:
 
 ```text
-index = 100 * clamp(0.30*survival + 0.30*resourceSecurity
-                  + 0.30*missionCompletion + 0.10*reliability, 0, 1)
+maximize    Σ_i b_i x_i
+subject to  Σ_i ceil(c_i / q) x_i ≤ floor(B / q)
+            x_i ∈ {0,1}
 ```
 
-Survival is final/initial population, clamped to `[0,1]`. Resource security averages each inventory's stock divided by storage capacity, clamped to `[0,1]`; unavailable or zero-capacity inventory contributes zero. Mission completion is completed mission utility divided by total utility, using `(priority+1)*importance`; if total utility is zero it falls back to completion count, and a scenario with no missions receives one. Reliability is the average reliability of completed missions; it is zero if missions exist but none complete, and one if no missions exist. The index has no direct runtime, memory, fuel, risk, construction, waste, growth, territory or shortage penalty. Therefore a reduction in shortages does not guarantee an increase in this index. See [`SimulationScenario.cs`](src/Chronos.Algorithms/Simulation/SimulationScenario.cs).
+The benefit used in this model is `b_i = Σ_r (Δproduction_ir * remainingHours_i * productionWeight_r) + populationImpact_i * populationWeight + technologyImpact_i * technologyWeight + strategicValue_i * strategicWeight`, where `r` ranges over resource types and `remainingHours_i = max(0, planningHorizon - constructionTime_i)`.
+
+Because each selected cost is rounded upward and the total budget downward, every accepted discretized plan remains within the actual credit budget. This can exclude combinations that would fit before rounding; it cannot authorize spending above the stated budget. The DP is exact only for its additive benefit values and quantized costs, not for interactions among projects or the full civilization objective.
+
+#### Simulation score
+
+The implemented score is a normalized quality index, not the assignment’s possible competition expression `αQ − βT − γM − δR`. Let `P_surv`, `R_sec`, `M_complete`, and `L_reliab` be population survival, resource security, mission completion, and completed-mission reliability. The source defaults are configurable weights `wP=0.30`, `wR=0.30`, `wM=0.30`, and `wL=0.10` (the constructor normalizes non-unit sums):
+
+```text
+index = 100 * clamp(wP*P_surv + wR*R_sec
+                  + wM*M_complete + wL*L_reliab, 0, 1)
+```
+
+Survival is final divided by initial population, clamped to `[0,1]` (one if initial population is zero). Resource security is the mean across inventories of stock divided by storage capacity, clamped to `[0,1]`; unavailable or zero-capacity inventory contributes zero (one if no inventories exist). Mission completion is completed utility divided by total utility, where mission utility is `(priority+1)*importance`; if total utility is zero it falls back to completion fraction, and a scenario with no missions receives one. Reliability is the mean reliability of completed missions; it is zero if there are missions but none complete, and one if there are no missions. These are the exact component definitions in [`SimulationEngine.cs`](src/Chronos.Algorithms/Simulation/SimulationEngine.cs), with default weights in [`SimulationScenario.cs`](src/Chronos.Algorithms/Simulation/SimulationScenario.cs). The index has no direct runtime, memory, fuel, risk, construction, waste, growth, territory or shortage penalty. It is not the competition score: the assignment says exact coefficients and evaluation procedure may be supplied later. No coefficients are invented here.
 
 ### 3. Algorithms and pseudocode
 
@@ -280,6 +325,18 @@ AUTONOMOUS(scenario, strategy):
 
 The simulation is deterministic: travel is deterministic and reliability is not sampled as a random failure. A dispatch is recorded only after cargo and fuel checks and deduction. Positioning-leg plans are not dispatched by the current baseline simulator.
 
+### Correctness Arguments and Invariants
+
+These arguments state the conditions under which each implemented method is correct. They complement, but are not replaced by, the automated tests linked below.
+
+- **Dijkstra.** Route costs for the selected metric are nonnegative. When a current minimum queue label for vertex `u` is removed, its label is the shortest distance from the source: if a shorter path existed, its first unsettled vertex would have a predecessor already settled at a no-greater distance, and relaxing that edge would have inserted a no-greater queue key. Thus `u` cannot be improved after settlement. Lazy duplicate entries are discarded by comparing the popped key to the current label; the destination is returned only when its current minimum label is popped. See [`DijkstraTests.cs`](tests/Chronos.Tests/DijkstraTests.cs) and [`DijkstraOracleTests.cs`](tests/Chronos.Tests/DijkstraOracleTests.cs).
+- **A*.** For the geometric heuristic, `h(target)=0` and every currently available directed edge `(u,v)` is checked for `h(u) ≤ w(u,v)+h(v)`. This consistency condition implies admissibility for nonnegative costs. Ordering by `g+h` and returning the target when its current best entry is popped therefore returns a shortest path. If any edge or geometry invalidates the condition, the implementation uses `h=0`, which is consistent and reduces to Dijkstra’s priority ordering. Non-distance objectives use zero heuristic. See [`AStarTests.cs`](tests/Chronos.Tests/AStarTests.cs).
+- **Minimum-cost flow.** Each augmentation adds the same bottleneck amount to forward-path flow and subtracts it from reverse residual capacity, preserving node flow conservation and all capacity bounds. A reverse residual edge records the ability to cancel a previous choice. Initial arc costs are nonnegative; after each shortest path, the potential update preserves nonnegative reduced costs on reachable residual edges. Dijkstra therefore finds a minimum reduced-cost augmenting path at each step. Under the finite integer-capacity, nonnegative-cost assumptions, successive shortest augmenting paths produce a minimum-cost flow for the amount sent. If the augmentation cap is reached, the result explicitly reports a limit instead of asserting that the requested amount was sent. See [`MinCostFlowTests.cs`](tests/Chronos.Tests/MinCostFlowTests.cs), [`MinCostFlowOracleTests.cs`](tests/Chronos.Tests/MinCostFlowOracleTests.cs), and [`ResourceAllocationOracleTests.cs`](tests/Chronos.Tests/ResourceAllocationOracleTests.cs).
+- **Infrastructure DP.** After processing the first `i` eligible projects, state `dp[b]` stores the greatest benefit found using at most `b` discretized budget units. Iterating capacities downward ensures a project contributes at most once. The recurrence compares excluding project `i` with adding its benefit to the state at `b-cost_i`; following stored predecessor nodes reconstructs that selected set. Hence the result maximizes the additive benefit among feasible subsets in the discretized model. It does not prove optimality for unmodeled project interactions or non-quantized costs. See [`InfrastructurePlannerTests.cs`](tests/Chronos.Tests/InfrastructurePlannerTests.cs).
+- **Mission scheduling.** During one build, every active mission is visited once and can receive at most one assignment. A selected ship’s location, availability time and fuel are advanced along its accepted positioning and delivery legs. Before assignment, reserved source stock and destination storage are checked and then updated, so later missions cannot reuse that reserved quantity. Each route alternative has already passed directed route, availability, per-route capacity, fuel, deadline and reliability checks. These invariants support feasibility under the scheduler’s modeled constraints; ordering and bounded relocation do not establish an optimal schedule. Shared temporal route-capacity reservations are not modeled. See [`MissionSchedulerTests.cs`](tests/Chronos.Tests/MissionSchedulerTests.cs).
+- **PULSE.** Preserving an assignment is justified only when the trigger’s modeled dependencies are indexed, the affected dependency closure finishes within its caps, and no active mission is new, changed or previously unscheduled. The dependency index connects scheduled work through route, ship, location and inventory keys; closure expansion includes shared ship and inventory dependencies. PULSE then validates the entire merged plan, including route metrics and availability, ship timelines, fuel, cargo, deadlines, reliability, stock and storage. Any unsupported/new work, cap breach or failed validation invokes full improved scheduling. A valid local repair is feasible under these checks, but it is neither complete nor globally optimal. See [`PulseReplanner.cs`](src/Chronos.Pulse/Pulse/PulseReplanner.cs) and [`PulseReplannerTests.cs`](tests/Chronos.Tests/PulseReplannerTests.cs).
+- **Simulation.** Queue entries are processed by `(time, kind, ID)`, providing deterministic chronology and tie order. Dispatch rechecks current mission, source stock, destination storage and fuel; only then does it deduct cargo and place the shipment in the in-flight map. Arrival removes that shipment and adds its cargo once if the destination remains valid and has capacity. In-flight reservations reduce usable inventory storage during time advancement; shortage reassessment treats assigned-plan deliveries and in-flight deliveries as commitments, with in-flight missions in a separate state so they are not counted twice. A generation number invalidates stale dispatch records after replanning. Reliability is reported but not sampled as a stochastic failure. See [`SimulationEngineTests.cs`](tests/Chronos.Tests/SimulationEngineTests.cs), [`SimulationStrategyTests.cs`](tests/Chronos.Tests/SimulationStrategyTests.cs), and [`EventShortageReassessmentTests.cs`](tests/Chronos.Tests/EventShortageReassessmentTests.cs).
+
 ### 4. PULSE: localized schedule repair
 
 PULSE responds to an event by mapping mission dependencies to routes, ships, locations and resource inventory pairs. It seeds the affected missions from the event, then expands a conservative dependency closure so shared ship timelines and inventory reservations are included. It ranks affected work by a regret proxy based on mission utility and urgency. The urgency weights are policy constants, not learned probabilities or exact counterfactual regret. Unaffected assignments are retained where possible. The changed region is rescheduled, then the merged schedule is revalidated for route availability/capacity, ship capability/location/fuel/timing, mission deadlines/reliability, inventory/storage, and ship timeline conflicts.
@@ -299,26 +356,29 @@ flowchart TD
     Full --> Apply
 ```
 
-The repair preserves unaffected assignments and is correct with respect to the modeled dependency closure and post-merge validation; it does not establish global schedule optimality. New, unrepresented or changed missions, cap exhaustion or failed validation trigger full improved scheduling. In integrated simulation, a PULSE result that leaves a formerly assigned mission unscheduled also triggers full fallback. Shortage reassessment is a separate post-event policy for resource changes and colony discoveries. It reforecasts current inventories, accounts for assigned and in-transit deliveries, proposes supply missions, and submits them to scheduling. See [`PulseReplanner.cs`](src/Chronos.Pulse) and [`ShortageReassessmentPolicy.cs`](src/Chronos.Evaluation).
+The repair preserves unaffected assignments only when the event dependencies are represented, active missions match the prior plan, and the bounded dependency closure completes. It validates the whole merged assignment set and falls back to full improved scheduling for new, changed or previously unscheduled missions, cap exhaustion, or any validation failure. In integrated simulation, a PULSE result that leaves a formerly assigned mission unscheduled also triggers full fallback. Shortage reassessment is a separate post-event policy for resource changes and colony discoveries. It reforecasts current inventories, accounts for assigned and in-transit deliveries, proposes supply missions, and submits them to scheduling. See [`PulseReplanner.cs`](src/Chronos.Pulse/Pulse/PulseReplanner.cs) and [`EventShortageReassessmentPolicy.cs`](src/Chronos.Evaluation/Planning/EventShortageReassessmentPolicy.cs).
 
 ### 5. Complexity and resource bounds
 
-Let `V` be locations, `E` routes, `K` the per-location label cap, `G` generated labels, `B` scanned outgoing adjacency entries across expanded labels, `P` returned paths, `L` maximum predecessor-chain length, `N/M` flow vertices/arcs, `A` augmentations, `n` infrastructure options, `U` discretized budget units, `Q` queued simulation events/dispatches/arrivals, `I` inventories, and `R` schedule replans.
+Use `V` for locations and `E` for routes; `K` for the per-location Pareto-label cap; `G` for generated route labels; `B` for total outgoing-edge entries examined across expanded labels; `P` for returned paths and `L` for maximum path length. A constrained-search call also has configured generated-label and expansion caps (defaults 100,000 and 50,000). For flow, `N` and `m_f` are compact network vertices and original arcs, and `F` is augmentations performed (capped by the configured maximum). For scheduling, `J` is missions, `S` ships, `R` is maximum returned routes per constrained query, `T` is order-relocation attempts, `C_route` is the cost of one configured bounded constrained-route query, and `C_sched(j,s)` is the cost of a full scheduler call for `j` missions and `s` ships. For infrastructure, `n` is eligible projects, `U` is discretized budget units, and `P_dp` is retained reconstruction path nodes. For simulation, `Q` is the total number of priority-queue records enqueued (including stale dispatch records), `D` dynamic events, `I` inventories, `F_max` the maximum in-flight shipments, `R_p` scheduler replans, and `C_plan` the cost of the chosen replanning strategy call. For reassessment, `H` is its configured trigger cap, `Z` resource types, and `C_reassess` the complete cost of processing one trigger. For PULSE, `A_p` is previous assignments, `D_p` dependency memberships, `a` affected assignments, and `L_p` total route IDs across paths examined by validation.
 
-| Component | Time | Additional space | Qualification |
-|---|---:|---:|---|
-| Graph storage | — | `O(V+E)` | Sparse numeric IDs; parallel directed edges. |
-| Dijkstra | Expected `O(V + E log(E+1))` | `O(V+E)` | Lazy heap; expected dictionary lookup. |
-| A* | `O(V+E)` validation plus search; worst case Dijkstra-like | `O(V+E)` | Heuristic is checked for consistency; zero fallback is allowed. |
-| Constrained Pareto routing | Expected `O(V+E + B*K + G log(G+1) + K² + P*L)` | `O(V+G)` plus output paths | Bounded; adjacency can be rescanned by multiple labels. Without caps Pareto frontier can be exponential. |
-| Forecast | `O(1)` per inventory | `O(1)` per inventory | Constant-rate projection. |
-| Successive shortest augmenting path | `O(N+M + A*(N + M log(M+1)))` | `O(N+M)` | Heap-based reduced-cost shortest paths; integer quantization and augmentation limits apply. |
-| Scheduler | Coarse bound `O((T+1)*Missions*Ships*Qroute)` | `O(V+E+Missions+Ships+frontier)` | `T` is bounded relocation attempts; `Qroute` inherits configured constrained-search caps. |
-| Infrastructure DP | `O(nU)` | `O(U+P)` | Budget discretization; configured transition and path-node limits. |
-| Simulation | `O(Q log Q + Q*(V+I) + R*C_schedule)` | `O(Q+V+E+I)` | Inventory advancement scans modeled state; `C_schedule` is one invoked scheduling cost. |
-| PULSE | Index build `O(assignments+dependencies)`; closure bounded by dependency memberships and affected set | `O(assignments+dependencies)` | Local rescheduling inherits scheduler caps; fallback inherits full scheduler cost. |
+The table gives structural bounds using a binary-heap comparison model and expected `O(1)` integer-key dictionary operations. That dictionary assumption is an implementation lookup model; it is not an average-case result over randomly sampled graphs. No representative input distribution is defined, so an average-case algorithmic complexity is not established. The experiments below are practical measurements for disclosed deterministic workloads, not average-case proofs.
 
-Heap logarithms use the binary-heap comparison model; dictionary operations are expected-time. The scheduler row is intentionally coarse: the detailed cost of each route candidate depends on bounded label-search work. Caps bound attempts and labels, but a capped heuristic can omit feasible alternatives.
+| Component | Best-case time | Average-case evidence | Worst-case time | Auxiliary space | Qualification |
+|---|---|---|---|---|---|
+| Graph representation | `O(1)` expected lookup/update for an existing ID; appending a new adjacency entry is amortized `O(1)` after validation | Not established over a graph distribution | Dictionary collision behavior can degrade lookup; graph construction is `O(V+E)` under expected lookup | `O(V+E)` | Sparse stable IDs; parallel directed routes. Graph and entity storage is excluded from the algorithm rows unless cloned. |
+| Dijkstra | `O(1)` when source equals destination, under expected lookups | Not established; topology-dependent | `O(V + E log(E+1))` | `O(V+E)` | Lazy heap can contain `O(E)` entries; each stale entry is discarded. Nonnegative selected edge costs. |
+| A* | `O(V+E)` for a distance query because the geometric heuristic is validated across graph vertices and routes, even if the path search then stops immediately; zero-heuristic objectives can be `O(1)` for source=destination | Not established; topology and heuristic-dependent | `O(V+E log(E+1))`, including validation | `O(V+E)` | Consistent heuristic or zero fallback; consistent A* has Dijkstra-like worst-case search. |
+| Constrained Pareto routing | `O(1)` for an immediately invalid request with no geometric validation | Not established; depends on feasible frontier width and graph | `O(V+E + B*K + G log(G+1) + K² + P*L)` under expected dictionary operations | `O(V+G + P*L)` including returned paths | `B` reflects repeated adjacency scans for multiple labels. Caps bound search but may truncate and lose feasible alternatives. Uncapped Pareto frontiers can grow exponentially. |
+| Constant-rate forecast | `Θ(1)` per inventory | `Θ(1)` per inventory | `Θ(1)` per inventory | `O(1)` per inventory | Arithmetic count is constant; no stochastic projection. |
+| Successive shortest augmenting path | `O(N+m_f)` setup when requested flow is zero | Not established; network and capacities determine augmentations | `O(N+m_f + F*(N + m_f log(m_f+1)))` | `O(N+m_f)` | Each search scans residual edges with a lazy heap; reverse edges are included in the constant factor. Costs/capacities are integer and initial costs nonnegative. `F` is capped. |
+| Mission scheduler | `O(S log(S+1) + J log(J+1))` for input validation/order when route searches immediately return no work | Not established; candidate routes and mission interactions dominate | Coarse `O((T+2) * J*S*(R+1)*C_route + (T+2)*(J log(J+1)+S log(S+1)))` | `O(S+J+V+G)` plus returned paths | At most two initial builds plus `T` relocation-candidate builds; each ship/mission pair considers up to one positioning query and `R` delivery queries. `C_route` includes route-search caps. This is a conservative high-level bound, not a measured average. |
+| Infrastructure 0/1 DP | `O(n log(n+1)+U)` including sorting, benefit preparation and state-array initialization; no eligible options attain this bound | Not established; cost distribution determines the number of DP transitions | `O(n log(n+1)+nU)` | `O(n+U+P_dp)` | Transition estimate, budget-unit and reconstruction-node caps reject excess work. Exact only on the discretized additive model. |
+| Chronological simulation | `O(V+E+I+J+C_plan)` with no queued records, including graph clone and initial plan | Not established; depends on event, dispatch and replan sequence | `O(V+E+I+J + Q log(Q+1) + Q*(V+I+F_max) + R_p*(C_plan+S+J log(J+1)+D))` | `O(V+E+I+J+S+Q+F_max)` | Inventory state is advanced by scanning modeled locations/inventories between queue records. `D` accounts for the current linear event-ID lookup at each event-triggered replan; `C_plan` covers the selected scheduler/PULSE strategy call. Simulation has no global runtime cap. |
+| Event shortage reassessment | No reassessment work if no eligible event occurs; a trigger can return in `O(1)` when horizon, mission allowance or fleet is empty | Not established; depends on locations, resources, routes, commitments and generated proposals | `O(H*C_reassess)` | `O(V+E+I+J+S)` per trigger, plus flow/schedule workspaces | `C_reassess` includes repeated inventory/commitment scans, one allocation-network build and flow solve per resource, flow decomposition, and a capped scheduling preview. Trigger and generated-mission caps bound frequency/output, but no tighter end-to-end bound is asserted. |
+| PULSE repair | No previous plan takes the full scheduler fallback; otherwise work includes the graph snapshot/validation setup | Not established; dependency overlap determines closure size | `O(V+E+J + A_p log(A_p+1) + D_p log(A_p+1) + L_p + C_sched(a,S))`; fallback uses `C_sched(J,S)` instead | `O(V+E+A_p+D_p+J+S)` | Index sorting and ordered closure traversal are included. Affected/expansion caps force global fallback; validation examines merged work. `C_sched` uses the scheduler bound above. |
+
+The `log` factors describe binary-heap operations. The lazy priority queues in Dijkstra, A*, and flow can contain multiple entries per vertex; the routing bounds account for up to edge/label-generated entries, rather than assuming a decrease-key heap. Expected dictionary lookup cost can inflate to linear under pathological hash collisions; the structural table does not disguise that as an average-case algorithm guarantee. End-to-end autonomous planning composes forecasting, allocation, scheduling, simulation, and infrastructure planning; it inherits the costs of each invoked stage and does not have one separately measured asymptotic bound. Work caps can cause rejection, fallback or incomplete search rather than an optimal solution.
 
 ### 6. Experimental evaluation
 
@@ -326,18 +386,27 @@ Heap logarithms use the binary-heap comparison model; dictionary operations are 
 
 The checked-in JSON under [`results/`](results/) is the measurement source of truth. Benchmark records include tier, seeds, warmups, repetitions, runtime, managed allocations and algorithm counters. Measurements are deterministic seeded workloads and describe those workloads only; they are not confidence intervals or general guarantees. The process peak working set was not captured. Managed allocated bytes are not peak memory.
 
-Phase 13 routing files use .NET 10.0.12 on macOS 26.6.2, 100 locations, 500 routes and 50 missions, two warmups and five repetitions per seed. Scheduling uses one warmup, five repetitions, two seeds and four order-relocation attempts. Pruning uses one warmup and five repetitions on seed 42. Integrated simulation uses one warmup and three repetitions for each combination of seeds 42/43 and travel multipliers 1/1.5. PULSE standalone comparison uses two warmups and five repetitions on a small fixture. Older four-tier routing figures below come from the archived Phase 10 report, generated with .NET SDK 10.0.401/runtime 10.0.12 on macOS 26.6.2 ARM64, seed 42, two warmups and seven repetitions; CPU model was unavailable. Its generator uses a forward DAG with a guaranteed chain and random shortcuts, with edge distance lower-bounding Euclidean displacement. See the [archived Phase 10 evaluation](https://github.com/DiellzaJ/chronos-lifeline/blob/c2bcfc062de2e985444e517709ead00ef78ecd2c/docs/phase-10-evaluation.md).
+Phase 13 routing files use .NET 10.0.12 on macOS 26.6.2, 100 locations, 500 routes and 50 missions, two warmups and five repetitions per seed. Scheduling uses one warmup, five repetitions, two seeds and four order-relocation attempts. Pruning uses one warmup and five repetitions on seed 42. Integrated simulation uses one warmup and three repetitions for each combination of seeds 42/43 and travel multipliers 1/1.5. PULSE standalone comparison uses two warmups and five repetitions on a small fixture. Older four-tier routing figures below come from the archived Phase 10 report, generated with .NET SDK 10.0.401/runtime 10.0.12 on macOS 26.6.2 ARM64, seed 42, two warmups and seven repetitions; CPU model was unavailable. Each tier’s generated dataset also contains the mission count shown in the table, although the benchmark measures a route query rather than processing those missions. Its generator uses a forward DAG with a guaranteed chain and random shortcuts, with edge distance lower-bounding Euclidean displacement. The query is location 1 to the last location using distance cost; Dijkstra and A* returned equal cost in all tiers. See the [archived Phase 10 evaluation](https://github.com/DiellzaJ/chronos-lifeline/blob/c2bcfc062de2e985444e517709ead00ef78ecd2c/docs/phase-10-evaluation.md).
 
 #### Routing scalability (archived four-tier measurements)
 
-| Tier | Locations / routes | Dijkstra median ms | A* median ms | Dijkstra settled / edges | A* settled / edges |
-|---|---:|---:|---:|---:|---:|
-| Small | 100 / 500 | 0.142 | 0.097 | 100 / 500 | 11 / 42 |
-| Medium | 1,000 / 10,000 | 2.539 | 1.435 | 1,000 / 10,000 | 174 / 1,751 |
-| Large | 10,000 / 100,000 | 38.522 | 6.412 | 10,000 / 100,000 | 80 / 770 |
-| Extreme | 100,000 / 1,000,000 | 209.343 | 20.333 | 100,000 / 1,000,000 | 1,218 / 12,170 |
+| Tier | Locations / routes / missions | Dijkstra median (ms) | A* median (ms) |
+|---|---:|---:|---:|
+| Small | 100 / 500 / 50 | 0.142 | 0.097 |
+| Medium | 1,000 / 10,000 / 500 | 2.539 | 1.435 |
+| Large | 10,000 / 100,000 / 5,000 | 38.522 | 6.412 |
+| Extreme | 100,000 / 1,000,000 / 50,000 | 209.343 | 20.333 |
+
+| Tier | Managed allocated bytes (Dijkstra / A*) | Settled nodes (Dijkstra / A*) | Examined edges (Dijkstra / A*) |
+|---|---:|---:|---:|
+| Small | 27,480 / 16,416 | 100 / 11 | 500 / 42 |
+| Medium | 310,064 / 244,248 | 1,000 / 174 | 10,000 / 1,751 |
+| Large | 2,797,952 / 1,076,520 | 10,000 / 80 | 100,000 / 770 |
+| Extreme | 31,450,944 / 9,655,552 | 100,000 / 1,218 | 1,000,000 / 12,170 |
 
 ![Routing median time across the archived four-tier generated workload](assets/figures/routing-scalability.svg)
+
+*Figure 1. Archived Phase 10 median runtime. Coordinates use log10 location and log10 milliseconds; exact values are listed in the table and archival report.*
 
 These measurements show a substantial reduction in explored work for this geometric DAG workload. They do not establish that A* is faster on arbitrary graphs. On the archived equal-bound adversarial case (100 locations, 500 routes), both settled 100 vertices and examined 500 edges; Dijkstra took 0.095 ms / 24,440 allocated bytes and A* took 0.189 ms / 36,064 bytes because heuristic validation added work without reducing search.
 
@@ -349,10 +418,12 @@ The current small-tier Phase 13 seeds independently produced equal costs. For se
 |---|---|---:|---:|---:|---:|---:|
 | 42 | First feasible | 25.6245 | 7,278,936 | 3,202 | 11 | 20.116969 |
 | 42 | Bounded improvement | 113.5902 | 50,568,704 | 3,268 | 12 | 20.388018 |
-| 43 | First feasible | 28.6350 | 8,783,816 | 5,158 | 12 | — |
-| 43 | Bounded improvement | 49.3430 | 70,781,328 | 5,374 | 12 | — |
+| 43 | First feasible | 28.6350 | 8,783,816 | 5,158 | 12 | 31.878686 |
+| 43 | Bounded improvement | 49.3430 | 70,781,328 | 5,374 | 12 | 31.327444 |
 
 ![Scheduling runtime and utility for two generated seeds](assets/figures/scheduling-runtime-quality.svg)
+
+*Figure 2. Bars use the left runtime axis; utility markers use the right axis. Runtime labels are rounded to two decimals; plotted positions use the raw medians in the table.*
 
 The bounded improvement raised reported utility on both seeds, while runtime and allocation costs varied by seed. These are heuristic outcomes on two small generated cases, not proof of optimality or a stable speed/quality tradeoff. Raw files: [`phase13-scheduling-small-seed-42.json`](results/phase13-scheduling-small-seed-42.json), [`phase13-scheduling-small-seed-43.json`](results/phase13-scheduling-small-seed-43.json).
 
@@ -365,11 +436,13 @@ The bounded improvement raised reported utility on both seeds, while runtime and
 
 ![Constrained-route pruning ablation](assets/figures/pruning-ablation.svg)
 
+*Figure 3. Each panel has an independent linear scale; values above bars are median milliseconds, thousands of managed bytes, and generated labels, respectively.*
+
 On this one workload, dominance pruning reduced generated labels and managed allocation, with the same best score among returned results. Both searches were truncated, so this does not demonstrate complete-frontier equivalence. Raw file: [`phase13-pruning-small-seed-42.json`](results/phase13-pruning-small-seed-42.json).
 
 #### Reactive versus forecast-driven rescue
 
-The integrated experiment uses a small 100-location / 500-route / 50-mission generated scenario, with Food inventory changes at locations 1 and 2, a route closure at hour 0.01, one budget-100 infrastructure option and a 24-hour horizon. The table aggregates the median of four measured row medians (two seeds by two deterministic travel multipliers); each row median is based on three repetitions. It compares the global baseline strategy.
+The integrated experiment uses a small 100-location / 500-route / 50-mission generated scenario, with Food inventory changes at locations 1 and 2, a route closure at hour 0.01, one budget-100 infrastructure option and a 24-hour horizon. For each mode, the table reports the median across four already-computed row medians (two seeds by two deterministic travel multipliers); each row median is based on three repetitions. This is a median of row medians, not a pooled median over the twelve individual timings. The comparison uses the global baseline strategy. Benchmark JSON stores the aggregate quality index but not its four component values per run; component definitions and weights are reported from source, while component-level benchmark data are unavailable.
 
 | Mode | Median runtime ms | Median managed bytes | Predicted shortages | Proposed / scheduled / completed supply missions | Ending shortages | Quality index |
 |---|---:|---:|---:|---:|---:|---:|
@@ -378,7 +451,9 @@ The integrated experiment uses a small 100-location / 500-route / 50-mission gen
 
 ![Reactive and forecast-driven integrated outcome](assets/figures/reactive-proactive.svg)
 
-The forecast-driven run completed the proposed rescue and eliminated the modeled shortages in this fixture, at higher median runtime and managed allocation. Its quality index was lower. This is consistent with the implemented score: there is no direct shortage penalty, so a shortage reduction does not mathematically guarantee a higher composite index. The experiment is small and deterministic, and does not establish a general advantage for either mode. The integrated PULSE strategy rows fell back once and recorded zero localized repairs; standalone PULSE measurements are separate. Raw file: [`phase13-integrated-small-seeds-42-43.json`](results/phase13-integrated-small-seeds-42-43.json).
+*Figure 4. Shortages and completed rescue missions are plotted on separate panel scales; the quality-index values are printed below the panels.*
+
+The forecast-driven run completed the proposed rescue and eliminated the modeled shortages in this fixture, at higher median runtime and managed allocation. Its quality index was lower. This is consistent with the implemented score: there is no direct shortage penalty, so a shortage reduction does not mathematically guarantee a higher composite index. The experiment is small and deterministic, and does not establish a general advantage for either mode. In the separate `PulseWithFallback` strategy data, all eight scenario rows report one fallback and zero localized repairs; standalone PULSE measurements are separate. Raw file: [`phase13-integrated-small-seeds-42-43.json`](results/phase13-integrated-small-seeds-42-43.json).
 
 #### Standalone PULSE fixture
 
@@ -394,7 +469,7 @@ Further limitations include deterministic constant-rate forecasting, fixed integ
 
 ### 8. Assignment coverage
 
-This checklist maps the original assignment's visible requirements to current code and evidence. **Full** means a working implementation and supporting tests/evaluation were found for the modeled requirement. **Partial** marks a material scope or measurement limitation. **Unsupported** marks an unimplemented or unsubstantiated requirement.
+This checklist maps requirements from the [original assignment specification](https://github.com/DiellzaJ/chronos-lifeline/blob/c2bcfc062de2e985444e517709ead00ef78ecd2c/docs/assignment-spec.txt) to current code and evidence. **Full** means a working implementation and supporting tests/evaluation were found for the modeled requirement. **Partial** marks a material scope or measurement limitation. **Unsupported** marks an unimplemented or unsubstantiated requirement.
 
 | Requirement | README section | Supporting implementation / evidence | Status |
 |---|---|---|---|
@@ -402,15 +477,20 @@ This checklist maps the original assignment's visible requirements to current co
 | Route selection with multiple criteria and constraints | Objectives; Algorithms | [`Routing`](src/Chronos.Algorithms/Routing), route tests in [`Chronos.Tests`](tests/Chronos.Tests) | Full |
 | At least three algorithmic approaches | Algorithms; Complexity | Routing, min-cost flow, DP, bounded Pareto search, scheduling heuristics | Full |
 | Resource shortage forecasting and allocation | Objective functions; Experiments | [`Forecasting`](src/Chronos.Algorithms/Forecasting), [`Allocation`](src/Chronos.Algorithms/Allocation), conservation tests | Full |
+| Predict shortages and proactively plan supply | Forecast; Autonomous workflow | [`AutonomousOperationsService.cs`](src/Chronos.Evaluation/Planning/AutonomousOperationsService.cs), [`EventShortageReassessmentPolicy.cs`](src/Chronos.Evaluation/Planning/EventShortageReassessmentPolicy.cs), integrated rescue results | Partial: deterministic proactive proposals and a small rescue fixture exist; broad prevention/scalability evidence is not available |
 | Mission/spacecraft scheduling with hard constraints | Objective functions; Correctness evidence | [`Scheduling`](src/Chronos.Algorithms/Scheduling), scheduler constraint tests | Full |
 | Infrastructure optimization under budget | Objective functions; Complexity | [`Infrastructure`](src/Chronos.Algorithms/Infrastructure), DP and greedy comparison | Full for the implemented additive discretized model |
 | Dynamic events and replanning | PULSE; Simulation | [`Simulation`](src/Chronos.Algorithms/Simulation), [`Chronos.Pulse`](src/Chronos.Pulse), event integration tests | Full for modeled event types and bounded replanning |
 | Original/significantly modified contribution | PULSE | Dependency closure, regret proxy, localized repair, validation and fallback; small fixture in [`phase13-pulse-benchmark.json`](results/phase13-pulse-benchmark.json) | Partial: integration contribution; no claim of a new general optimization algorithm |
+| Advanced algorithm/meta-optimization layer | Strategy recommendation | [`AdaptiveStrategySelector.cs`](src/Chronos.Evaluation/Selection/AdaptiveStrategySelector.cs) | Partial: deterministic rules recommend routing/scheduling methods from size, urgency, uncertainty and work budget; the recommendations are not an online optimizer or fully autonomous hybrid controller |
 | Formal model, correctness, pseudocode, complexity analysis | Sections 1–5 | This README and corresponding source/tests | Full for implemented methods; heuristic guarantees stated explicitly |
 | Experiments on increasing dataset sizes | Routing scalability | Archived four-tier route benchmark and Phase 13 small-tier raw results | Partial: routing has four tiers; integrated scheduling/simulation have only small-tier results |
 | Search-space reduction evaluation | Pareto pruning ablation | [`phase13-pruning-small-seed-42.json`](results/phase13-pruning-small-seed-42.json) | Partial: single seed, both modes truncated |
+| Worst-case behavior and failure cases | Complexity; Routing scalability | Lazy-heap bounds, constrained-search truncation, archived equal-bound A* case | Partial: adversarial route case measured; subsystem-wide worst-case experiments were not run |
 | Runtime and memory/performance statistics | Experimental evaluation | Raw benchmark JSON in [`results`](results); managed allocation measured | Partial: peak process memory unavailable; no machine CPU model in archived run |
-| Experiment using illustrative `αQ − βT − γM − δR` score | Simulation score | Current implemented four-component normalized score in [`SimulationScenario.cs`](src/Chronos.Algorithms/Simulation/SimulationScenario.cs) | Unsupported as written: assignment coefficients/measurement protocol are unspecified and this formula is not implemented |
+| Uncertainty in routes and travel | Constrained routing; Simulation | Reliability thresholds in [`ConstrainedRouter.cs`](src/Chronos.Algorithms/Routing/ConstrainedRouter.cs); deterministic stress scenarios in [`TravelTimeStressScenario.cs`](src/Chronos.Evaluation/Scenarios/TravelTimeStressScenario.cs) | Partial: reliability is a feasibility constraint, but travel-time multipliers are deterministic stress cases and failure/time uncertainty is not sampled |
+| Computational time and memory budgets | Complexity; Experiments | Explicit label, augmentation, DP-transition, dependency, reassessment and mission-generation caps | Partial: subsystem work limits exist; no unified wall-clock or peak-memory budget is enforced |
+| Experiment using illustrative `αQ − βT − γM − δR` score | Simulation score | Current implemented four-component normalized score in [`SimulationScenario.cs`](src/Chronos.Algorithms/Simulation/SimulationScenario.cs) | Unsupported as written: assignment coefficients/evaluation procedure are unspecified, and the suggested formula is not implemented |
 | Complete technical report and results in repository README | This document and linked raw results/figures | README, [`assets/figures`](assets/figures), [`results`](results) | Full |
 
 ### 9. Conclusion
@@ -422,5 +502,5 @@ Chronos LIFELINE provides a modular, deterministic implementation of core graph 
 - Routing: [`DijkstraRouter.cs`](src/Chronos.Algorithms/Routing/DijkstraRouter.cs), [`AStarRouter.cs`](src/Chronos.Algorithms/Routing/AStarRouter.cs), [`ConstrainedRouter.cs`](src/Chronos.Algorithms/Routing/ConstrainedRouter.cs).
 - Forecasting and allocation: [`ResourceForecaster.cs`](src/Chronos.Algorithms/Forecasting/ResourceForecaster.cs), [`ResourceAllocator.cs`](src/Chronos.Algorithms/Allocation/ResourceAllocator.cs), [`MinCostFlowSolver.cs`](src/Chronos.Algorithms/Flow/MinCostFlowSolver.cs).
 - Scheduling and simulation: [`MissionScheduler.cs`](src/Chronos.Algorithms/Scheduling/MissionScheduler.cs), [`SimulationEngine.cs`](src/Chronos.Algorithms/Simulation/SimulationEngine.cs), [`SimulationScenario.cs`](src/Chronos.Algorithms/Simulation/SimulationScenario.cs).
-- Infrastructure and autonomous workflow: [`InfrastructurePlanner.cs`](src/Chronos.Algorithms/Infrastructure/InfrastructurePlanner.cs), [`AutonomousOperationsRunner.cs`](src/Chronos.Evaluation).
+- Infrastructure and autonomous workflow: [`InfrastructurePlanner.cs`](src/Chronos.Algorithms/Infrastructure/InfrastructurePlanner.cs), [`AutonomousOperationsService.cs`](src/Chronos.Evaluation/Planning/AutonomousOperationsService.cs).
 - Raw results: [`routing seed 42`](results/phase13-routing-small-seed-42.json), [`routing seed 43`](results/phase13-routing-small-seed-43.json), [`scheduling seed 42`](results/phase13-scheduling-small-seed-42.json), [`scheduling seed 43`](results/phase13-scheduling-small-seed-43.json), [`pruning`](results/phase13-pruning-small-seed-42.json), [`PULSE`](results/phase13-pulse-benchmark.json), [`integrated runs`](results/phase13-integrated-small-seeds-42-43.json).
